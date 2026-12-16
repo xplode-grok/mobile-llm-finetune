@@ -1,0 +1,30 @@
+# Fallback: Qwen3-1.7B (plain dense transformer; most mature runtime support incl. ExecuTorch). QLoRA OK here.
+model: Qwen/Qwen3-1.7B
+backend: hf
+load_in_4bit: false          # set true for QLoRA on a small GPU (bitsandbytes)
+data:
+  train: data/full/train.jsonl
+  valid: data/full/valid.jsonl
+  skill_repeat: {parse: 1, categorize: 1, tools: 1, nudge: 2, tax: 1, onboarding: 1}
+max_seq_len: 3072
+lora:
+  r: 32
+  alpha: 32
+  dropout: 0.05
+  target_modules: all-linear
+  exclude_modules: null
+train:
+  epochs: 2
+  lr: 2.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  per_device_batch: 4
+  grad_accum: 8
+  bf16: true
+  gradient_checkpointing: true
+  eval_steps: 200
+  save_steps: 400
+  logging_steps: 10
+  seed: 3407
+output_dir: runs/qwen3-1.7b-acct

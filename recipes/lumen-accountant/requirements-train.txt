@@ -1,0 +1,11 @@
+# CUDA box (one 24 GB GPU is plenty for 2B bf16 LoRA at 3k context)
+torch>=2.6
+transformers>=5.0      # Qwen3.5 needs transformers v5
+peft>=0.15             # exclude_modules
+datasets>=3.0
+accelerate>=1.3
+pyyaml
+# optional
+# unsloth unsloth_zoo   # backend: unsloth
+# bitsandbytes          # load_in_4bit (Qwen3-1.7B fallback only)
+# export: a llama.cpp checkout (convert_hf_to_gguf.py + its requirements, built llama-quantize/llama-imatrix/llama-server)

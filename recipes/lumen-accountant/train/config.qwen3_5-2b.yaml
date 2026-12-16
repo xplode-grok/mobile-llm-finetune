@@ -1,0 +1,33 @@
+# Primary: Qwen3.5-2B, bf16 LoRA (QLoRA is not recommended for Qwen3.5's hybrid DeltaNet layers).
+model: Qwen/Qwen3.5-2B
+backend: hf                  # hf (transformers+peft) | unsloth
+load_in_4bit: false
+data:
+  train: data/full/train.jsonl
+  valid: data/full/valid.jsonl
+  # upsample skills that are short/rare so they are not drowned out by parse/tools tokens
+  skill_repeat: {parse: 1, categorize: 1, tools: 1, nudge: 2, tax: 1, onboarding: 1}
+max_seq_len: 3072
+lora:
+  r: 32
+  alpha: 32
+  dropout: 0.05
+  # Qwen3.5 text stack = 18 Gated-DeltaNet layers + 6 full-attention layers (3:1). Names from
+  # transformers/models/qwen3_5/modeling_qwen3_5.py. in_proj_a/in_proj_b (out dim = 16 heads) are left frozen.
+  target_modules: [q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj, gate_proj, up_proj, down_proj]
+  exclude_modules: ".*(visual|mtp).*"   # never touch the vision tower or the MTP head
+train:
+  epochs: 2
+  lr: 2.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  per_device_batch: 4
+  grad_accum: 8               # effective batch 32 sequences
+  bf16: true
+  gradient_checkpointing: true
+  eval_steps: 200
+  save_steps: 400
+  logging_steps: 10
+  seed: 3407
+output_dir: runs/qwen3_5-2b-acct

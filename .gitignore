@@ -93,3 +93,8 @@ Thumbs.db
 # --- Third-party checkouts (llama.cpp etc.) ---
 third_party/
 llama.cpp/
+
+# large generated samples (regenerate with gen/config.sample.json)
+recipes/lumen-accountant/data/sample/train.jsonl
+recipes/lumen-accountant/data/sample/mlx/train.jsonl
+recipes/lumen-accountant/data/sample/mlx/test.jsonl

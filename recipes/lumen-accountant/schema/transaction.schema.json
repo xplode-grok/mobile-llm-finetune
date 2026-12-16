@@ -1,0 +1,125 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Parser output",
+ "type": "object",
+ "required": [
+  "transactions"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "transactions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "type",
+     "direction",
+     "amount",
+     "currency"
+    ],
+    "properties": {
+     "date": {
+      "type": "string",
+      "format": "date"
+     },
+     "time": {
+      "type": "string",
+      "pattern": "^\\d{2}:\\d{2}$"
+     },
+     "type": {
+      "enum": [
+       "purchase",
+       "refund",
+       "reversal",
+       "transfer_in",
+       "transfer_out",
+       "withdrawal",
+       "deposit",
+       "salary",
+       "interest",
+       "fee",
+       "fx_fee",
+       "bill_payment",
+       "card_payment",
+       "installment"
+      ]
+     },
+     "direction": {
+      "enum": [
+       "debit",
+       "credit"
+      ]
+     },
+     "status": {
+      "enum": [
+       "posted",
+       "pending",
+       "declined",
+       "reversed"
+      ]
+     },
+     "amount": {
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+)?$"
+     },
+     "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "merchant_raw": {
+      "type": "string"
+     },
+     "counterparty": {
+      "type": "string"
+     },
+     "account": {
+      "type": "string"
+     },
+     "balance_after": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+     },
+     "original_amount": {
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+)?$"
+     },
+     "original_currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+     },
+     "fee": {
+      "type": "string",
+      "pattern": "^\\d+(\\.\\d+)?$"
+     },
+     "installment": {
+      "type": "object",
+      "required": [
+       "n",
+       "of"
+      ],
+      "properties": {
+       "n": {
+        "type": "integer"
+       },
+       "of": {
+        "type": "integer"
+       }
+      }
+     },
+     "reference": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "ignored": {
+   "enum": [
+    "otp",
+    "promo",
+    "security",
+    "info"
+   ]
+  }
+ }
+}

@@ -1,0 +1,32 @@
+# MLX-LM LoRA (Apple Silicon Mac; also the path to an MLX-Swift build for iOS).
+#   python -m gen.generate --config gen/config.full.json --out data/full
+#   mlx_lm.lora -c train/mlx_lora.yaml
+#   mlx_lm.fuse --model Qwen/Qwen3.5-2B --adapter-path runs/mlx-qwen3_5-2b --save-path runs/mlx-qwen3_5-2b/fused
+#   mlx_lm.convert --hf-path runs/mlx-qwen3_5-2b/fused --mlx-path runs/mlx-qwen3_5-2b/q4 -q --q-bits 4 --q-group-size 64
+# data/full/mlx has one row per assistant turn because mlx-lm's mask_prompt trains only the last assistant message.
+model: Qwen/Qwen3.5-2B          # needs mlx-lm >= 0.30.7 (qwen3_5 support)
+train: true
+data: data/full/mlx
+fine_tune_type: lora
+mask_prompt: true
+num_layers: -1                  # all layers
+batch_size: 4
+grad_accumulation_steps: 8
+iters: 6000                     # ~2 epochs over ~95k turn-rows at effective batch 32
+learning_rate: 1.0e-4
+lr_schedule:
+  name: cosine_decay
+  warmup: 150
+  arguments: [1.0e-4, 6000, 1.0e-6]
+max_seq_length: 3072
+grad_checkpoint: true
+steps_per_report: 20
+steps_per_eval: 250
+val_batches: 25
+save_every: 500
+adapter_path: runs/mlx-qwen3_5-2b
+seed: 3407
+lora_parameters:
+  rank: 32
+  scale: 1.0                    # = alpha / rank
+  dropout: 0.05

@@ -1,0 +1,142 @@
+{
+ "pack_id": "XA-2026",
+ "jurisdiction": "XA",
+ "tax_year": "2026",
+ "version": "2026.2.0",
+ "published": "2026-02-01",
+ "currency": "XAD",
+ "signature": "<ed25519>",
+ "sources": [
+  {
+   "id": "src1",
+   "title": "XA Revenue Code (fictional)",
+   "url": "https://example.invalid/xa-revenue-code"
+  }
+ ],
+ "profile_schema": [
+  {
+   "field": "country",
+   "priority": 1,
+   "type": "country"
+  },
+  {
+   "field": "tax_residency",
+   "priority": 2,
+   "type": "enum",
+   "options": [
+    "resident",
+    "non_resident",
+    "unsure"
+   ]
+  },
+  {
+   "field": "employment",
+   "priority": 10,
+   "type": "multi",
+   "options": [
+    "salaried",
+    "self_employed",
+    "freelance",
+    "investor",
+    "retired",
+    "student"
+   ]
+  },
+  {
+   "field": "freelance_expense_method",
+   "priority": 11,
+   "type": "enum",
+   "options": [
+    "flat_rate",
+    "actual"
+   ],
+   "ask_if": {
+    "field": "employment",
+    "op": "contains",
+    "value": "freelance"
+   }
+  },
+  {
+   "field": "filing_status",
+   "priority": 12,
+   "type": "enum",
+   "options": [
+    "single",
+    "married_joint",
+    "married_separate",
+    "head_of_household"
+   ]
+  },
+  {
+   "field": "num_children",
+   "priority": 13,
+   "type": "int"
+  },
+  {
+   "field": "has_life_insurance",
+   "priority": 14,
+   "type": "bool"
+  },
+  {
+   "field": "retirement_contributions",
+   "priority": 15,
+   "type": "bool"
+  }
+ ],
+ "rules": [
+  {
+   "id": "XA-2026-DED-011",
+   "title": "Life insurance premiums",
+   "tags": [
+    "deduction"
+   ],
+   "text": "Premiums for life policies of 10+ years are deductible up to XAD 100,000 per year.",
+   "source_id": "src1",
+   "section": "s.47(1)",
+   "applies_if": [
+    {
+     "field": "has_life_insurance",
+     "op": "eq",
+     "value": true
+    }
+   ],
+   "compute": {
+    "kind": "cap",
+    "categories": [
+     "insurance"
+    ],
+    "cap": "100000.00"
+   }
+  },
+  {
+   "id": "XA-2026-INV-021",
+   "title": "Retirement fund contributions",
+   "tags": [
+    "investment"
+   ],
+   "text": "Contributions to approved retirement funds are deductible up to 30% of assessable income, capped at XAD 500,000; units must be held 5 years.",
+   "source_id": "src1",
+   "section": "s.47(3)",
+   "compute": {
+    "kind": "pct_of_income_capped",
+    "categories": [
+     "investments"
+    ],
+    "pct": "0.30",
+    "cap": "500000.00"
+   }
+  },
+  {
+   "id": "XA-2026-DL-001",
+   "title": "Annual filing deadline",
+   "tags": [
+    "deadline"
+   ],
+   "text": "Paper returns are due 2027-03-31; online filing is due 2027-04-08.",
+   "source_id": "src1",
+   "compute": {
+    "kind": "deadline"
+   }
+  }
+ ]
+}

@@ -1,0 +1,283 @@
+{
+ "data": "/workspace/accountant-llm/data/sample/test.jsonl",
+ "cases": 264,
+ "missing_predictions": 0,
+ "metrics": {
+  "categorize": {
+   "category_acc": {
+    "mean": 0.0244,
+    "n": 82
+   },
+   "json_valid": {
+    "mean": 0.1,
+    "n": 20
+   },
+   "merchant_acc": {
+    "mean": 0.0,
+    "n": 82
+   },
+   "needs_review_acc": {
+    "mean": 0.939,
+    "n": 82
+   },
+   "user_rule_case_acc": {
+    "mean": 0.0,
+    "n": 5
+   }
+  },
+  "nudge": {
+   "gold_number_recall": {
+    "mean": 0.5833,
+    "n": 20
+   },
+   "lang_match": {
+    "mean": 1.0,
+    "n": 20
+   },
+   "no_tool_call": {
+    "mean": 1.0,
+    "n": 20
+   },
+   "numbers_grounded": {
+    "mean": 0.6,
+    "n": 20
+   },
+   "within_length": {
+    "mean": 0.9,
+    "n": 20
+   }
+  },
+  "onboarding": {
+   "args_exact:update_tax_profile": {
+    "mean": 0.15,
+    "n": 20
+   },
+   "called_when_expected": {
+    "mean": 0.9434,
+    "n": 53
+   },
+   "next_field_acc": {
+    "mean": 0.3191,
+    "n": 47
+   },
+   "no_tool_call": {
+    "mean": 0.0,
+    "n": 3
+   },
+   "numbers_grounded": {
+    "mean": 1.0,
+    "n": 3
+   },
+   "tool_call_valid": {
+    "mean": 1.0,
+    "n": 50
+   },
+   "tool_name_match": {
+    "mean": 0.1,
+    "n": 50
+   },
+   "updates_exact": {
+    "mean": 0.16,
+    "n": 50
+   }
+  },
+  "parse": {
+   "field:account": {
+    "mean": 0.3158,
+    "n": 19
+   },
+   "field:amount": {
+    "mean": 0.2083,
+    "n": 120
+   },
+   "field:balance_after": {
+    "mean": 0.1429,
+    "n": 28
+   },
+   "field:counterparty": {
+    "mean": 0.1429,
+    "n": 21
+   },
+   "field:currency": {
+    "mean": 0.3417,
+    "n": 120
+   },
+   "field:date": {
+    "mean": 0.2833,
+    "n": 120
+   },
+   "field:direction": {
+    "mean": 0.25,
+    "n": 120
+   },
+   "field:fee": {
+    "mean": 0.75,
+    "n": 4
+   },
+   "field:merchant_raw": {
+    "mean": 0.2022,
+    "n": 89
+   },
+   "field:original_amount": {
+    "mean": 0.1818,
+    "n": 11
+   },
+   "field:original_currency": {
+    "mean": 0.2727,
+    "n": 11
+   },
+   "field:reference": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "field:status": {
+    "mean": 0.3333,
+    "n": 120
+   },
+   "field:time": {
+    "mean": 1.0,
+    "n": 11
+   },
+   "field:type": {
+    "mean": 0.1167,
+    "n": 120
+   },
+   "field_precision": {
+    "mean": 0.3733,
+    "n": 38
+   },
+   "field_recall": {
+    "mean": 0.4727,
+    "n": 38
+   },
+   "holdout_bank_txn_exact": {
+    "mean": 0.0,
+    "n": 9
+   },
+   "ignored_correct": {
+    "mean": 0.0,
+    "n": 2
+   },
+   "json_valid": {
+    "mean": 0.85,
+    "n": 40
+   },
+   "txn_count_match": {
+    "mean": 0.575,
+    "n": 40
+   },
+   "txn_exact": {
+    "mean": 0.0,
+    "n": 38
+   }
+  },
+  "tax": {
+   "args_exact:get_tax_aggregates": {
+    "mean": 0.0,
+    "n": 23
+   },
+   "called_when_expected": {
+    "mean": 1.0,
+    "n": 25
+   },
+   "citation_present": {
+    "mean": 0.0,
+    "n": 21
+   },
+   "citations_valid": {
+    "mean": 1.0,
+    "n": 25
+   },
+   "gold_number_recall": {
+    "mean": 0.1363,
+    "n": 25
+   },
+   "no_false_refusal": {
+    "mean": 1.0,
+    "n": 21
+   },
+   "no_tool_call": {
+    "mean": 0.92,
+    "n": 25
+   },
+   "numbers_grounded": {
+    "mean": 0.76,
+    "n": 25
+   },
+   "refusal_correct": {
+    "mean": 0.0,
+    "n": 4
+   },
+   "relevant_citation_recall": {
+    "mean": 0.0,
+    "n": 21
+   },
+   "sql_executes": {
+    "mean": 0.125,
+    "n": 8
+   },
+   "tool_call_valid": {
+    "mean": 0.6,
+    "n": 25
+   },
+   "tool_name_match": {
+    "mean": 0.0,
+    "n": 23
+   }
+  },
+  "tools": {
+   "args_exact:calculate": {
+    "mean": 0.0,
+    "n": 2
+   },
+   "args_exact:get_budget_status": {
+    "mean": 1.0,
+    "n": 5
+   },
+   "args_exact:get_spending_summary": {
+    "mean": 0.0,
+    "n": 7
+   },
+   "args_exact:list_recurring": {
+    "mean": 0.0,
+    "n": 3
+   },
+   "args_exact:set_budget": {
+    "mean": 0.6,
+    "n": 5
+   },
+   "called_when_expected": {
+    "mean": 1.0,
+    "n": 41
+   },
+   "gold_number_recall": {
+    "mean": 0.8874,
+    "n": 37
+   },
+   "no_tool_call": {
+    "mean": 0.95,
+    "n": 40
+   },
+   "numbers_grounded": {
+    "mean": 0.9,
+    "n": 40
+   },
+   "restraint_correct": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "sql_executes": {
+    "mean": 0.5,
+    "n": 14
+   },
+   "tool_call_valid": {
+    "mean": 0.8293,
+    "n": 41
+   },
+   "tool_name_match": {
+    "mean": 0.8293,
+    "n": 41
+   }
+  }
+ }
+}

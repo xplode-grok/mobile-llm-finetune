@@ -1,0 +1,20 @@
+{
+  "seed": 1337,
+  "counts": {
+    "train": {"parse": 120, "categorize": 60, "tools": 100, "nudge": 50, "tax": 60, "onboarding": 60},
+    "valid": {"parse": 15, "categorize": 8, "tools": 12, "nudge": 6, "tax": 8, "onboarding": 8},
+    "test":  {"parse": 40, "categorize": 20, "tools": 40, "nudge": 20, "tax": 25, "onboarding": 25}
+  },
+  "parse": {
+    "source_mix": {"alert": 0.6, "statement": 0.25, "csv": 0.15},
+    "alert_type_weights": {"purchase": 30, "purchase_pending": 6, "purchase_fx": 6, "declined": 3, "refund": 5, "reversal": 2,
+                           "transfer_in": 8, "transfer_out": 8, "withdrawal": 4, "salary": 3, "bill_payment": 5, "fee": 2,
+                           "interest": 2, "installment": 3, "split": 2},
+    "non_txn_rate": 0.12, "ocr_rate": 0.03, "truncate_rate": 0.05, "max_statement_rows": 8
+  },
+  "categorize": {"max_items": 10, "user_rule_rate": 0.2, "ambiguous_rate": 0.08, "ocr_rate": 0.03},
+  "tools": {},
+  "nudge": {},
+  "tax": {"refusal_rate": 0.2},
+  "onboarding": {"unclear_rate": 0.12}
+}

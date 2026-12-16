@@ -44,3 +44,6 @@ Reference point from the earlier kit: zero-shot Qwen3.5-0.8B Q4_K_M on the sampl
 
 - Synthetic data only; real-world alert formats may differ from the generated templates.
 - Not yet trained or evaluated.
+- Known limitation: the few-shot baseline is evaluated without tool trajectories (few-shot examples do not include tool-call turns), which is accepted for v0. Tool-call metrics for the few-shot base may understate what few-shot prompting could reach.
+- Current app contract: Qwen3.5 XML tool calls, `enable_thinking=false`, 12 tools (`schema/tools.json`), served at n_ctx 8192 with temperature 0. Default artifact `qwen3_5-2b-acct-Q4_K_M.gguf`.
+- A v5 generative-UI layout output is a pending target; see ROADMAP, "R1 data target: v5 layout output (pending contract)".

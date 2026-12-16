@@ -7,6 +7,16 @@ base_model:
   id: Qwen/Qwen3.5-2B
   fallback: Qwen/Qwen3-1.7B
 
+# Current app contract (the Lumen kit, per App Builder). Recorded in model-manifest.json on export.
+contract:
+  tool_call_format: qwen3_5_xml          # Qwen3.5 XML tool calls
+  enable_thinking: false
+  tools_file: schema/tools.json          # 12 tools
+  schema_version: null                   # not versioned in the kit yet; set when App Builder pins contract/
+  tools_version: null                    # not versioned in the kit yet; set when App Builder pins contract/
+  context_length: 8192                   # served at n_ctx 8192
+  sampling: {temperature: 0}
+
 output_dir: outputs/lumen-accountant
 
 datagen:
@@ -30,6 +40,11 @@ datagen:
       fields: [amount, balance_after, original_amount, fee, account, reference, n, of]
     dedupe: true
     heldout_split: test
+    layout:                                   # v5 generative-UI layout target, pending contract (ROADMAP R1)
+      enabled: false                          # turn on once contract/layout.schema.json is pinned
+      skills: []
+      # schema: contract/layout.schema.json   # added by App Builder later
+      check_literal_amounts: true             # numbers only as binding ids like {goal.dining.projected}
 
 sft:
   backend: trl                                # trl | unsloth
@@ -80,8 +95,8 @@ align:
 eval:
   test_file: outputs/lumen-accountant/data/test.jsonl
   scorer: adapter.py:score
-  artifact: outputs/lumen-accountant/gguf/lumen-accountant-Q4_K_M.gguf
-  reference_artifact: outputs/lumen-accountant/gguf/lumen-accountant-Q8_0.gguf
+  artifact: outputs/lumen-accountant/gguf/qwen3_5-2b-acct-Q4_K_M.gguf
+  reference_artifact: outputs/lumen-accountant/gguf/qwen3_5-2b-acct-Q8_0.gguf
   base_model_artifact: models/Qwen3.5-2B-Q4_K_M.gguf
   few_shot:
     k: 3
@@ -104,4 +119,9 @@ export:
     chunks: 200
     ctx: 2048
   chat_template: chat_template/qwen3_5.jinja
+  artifact_stem: qwen3_5-2b-acct            # default app artifact: qwen3_5-2b-acct-Q4_K_M.gguf
+  manifest:
+    enabled: true
+    default_quant: Q4_K_M                   # also written as model-manifest.json
+    chat_template_id: qwen3_5
   out_dir: outputs/lumen-accountant/gguf

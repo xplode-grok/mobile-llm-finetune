@@ -278,6 +278,14 @@ def verify_splits(splits: dict[str, list[dict]], cfg: dict, recipe_dir: Path,
     grounding = cfg.get("grounding") or {}
     dedupe = cfg.get("dedupe", True)
     heldout = cfg.get("heldout_split", "test")
+    layout_cfg = cfg.get("layout") or {}
+    layout_validator = None
+    if layout_cfg.get("enabled") and layout_cfg.get("schema"):
+        sp = Path(layout_cfg["schema"])
+        sp = sp if sp.is_absolute() else recipe_dir / sp
+        if not sp.is_file():
+            raise FileNotFoundError(f"layout schema not found: {sp} (v5 contract not pinned yet?)")
+        layout_validator = _schema_validator(sp)
 
     seen: dict[str, str] = {}
     kept: dict[str, list[dict]] = {}
@@ -299,6 +307,8 @@ def verify_splits(splits: dict[str, list[dict]], cfg: dict, recipe_dir: Path,
                     errs += check_grounding(row, grounding.get("skills") or [], grounding.get("fields") or [])
                 if recipe_verifier is not None:
                     errs += list(recipe_verifier(row, split) or [])
+                if layout_cfg.get("enabled"):
+                    errs += check_layout(row, layout_cfg, layout_validator)
             fp = fingerprint(row)
             if dedupe and fp in seen:
                 dup += 1
@@ -321,3 +331,116 @@ def verify_splits(splits: dict[str, list[dict]], cfg: dict, recipe_dir: Path,
     report["reasons"] = dict(reasons)
     report["heldout_leakage"] = leakage
     return kept, report
+
+
+# ------------------------------------------------------------------ v5 layout (placeholder)
+
+DEFAULT_BINDING_PATTERN = r"\{[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+\}"
+# Any digit outside a binding id counts as a literal number (strict reading of the pending contract:
+# numbers appear only as binding ids). Refine once contract/layout.schema.json is pinned.
+LITERAL_AMOUNT = re.compile(r"\d[\d.,\u00a0 ]*\d|\d")
+
+
+def find_layout(text: str):
+    """Return the layout object in an assistant turn, or None.
+
+    The v5 contract is not pinned yet, so a layout is recognised only by its envelope: a JSON object
+    with the keys surface, headline and blocks, either the whole turn or embedded after prose.
+    """
+    obj, ok = parse_json(text or "")
+    if ok and isinstance(obj, dict) and {"surface", "headline", "blocks"} <= set(obj):
+        return obj
+    s = text or ""
+    start = s.find("{")
+    while start != -1:
+        depth, in_str, esc = 0, False, False
+        for i in range(start, len(s)):
+            ch = s[i]
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+                continue
+            if ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        obj = json.loads(s[start:i + 1])
+                    except json.JSONDecodeError:
+                        obj = None
+                    if isinstance(obj, dict) and {"surface", "headline", "blocks"} <= set(obj):
+                        return obj
+                    break
+        start = s.find("{", start + 1)
+    return None
+
+
+def _strings(obj, path=""):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _strings(v, f"{path}/{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from _strings(v, f"{path}/{i}")
+    elif isinstance(obj, str):
+        yield path, obj
+    elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        yield path, obj
+
+
+def check_literal_amounts(layout: dict, binding_pattern: str = DEFAULT_BINDING_PATTERN) -> list[str]:
+    """Flag numbers in the layout that are not inside a binding id such as {goal.dining.projected}."""
+    binding = re.compile(binding_pattern)
+    errs = []
+    for path, val in _strings(layout):
+        if isinstance(val, (int, float)):
+            errs.append(f"layout literal amount: {path}: numeric value {val!r}")
+            continue
+        rest = binding.sub("", val)
+        m = LITERAL_AMOUNT.search(rest)
+        if m:
+            errs.append(f"layout literal amount: {path}: {m.group(0).strip()!r}")
+    return errs
+
+
+def check_layout(row: dict, cfg: dict, validator=None) -> list[str]:
+    """Placeholder verifier hook for the v5 generative-UI layout target.
+
+    Checks the final assistant turn when it carries a layout (or when the row's skill is listed in
+    layout.skills): JSON-schema validation against layout.schema if one is configured, envelope
+    sanity (surface, headline, blocks list), and no literal amounts. The block types are defined by
+    the app contract and are not hard-coded here.
+    """
+    if not cfg.get("enabled"):
+        return []
+    turns = assistant_turns(row)
+    if not turns:
+        return []
+    last = turns[-1]
+    if last.get("tool_calls"):
+        return []
+    layout = find_layout(last.get("content") or "")
+    skills = cfg.get("skills") or []
+    if layout is None:
+        if skills and row.get("skill") in skills:
+            return ["layout: final assistant turn has no {surface, headline, blocks} layout"]
+        return []
+    if skills and row.get("skill") not in skills:
+        return []
+    errs = []
+    if not isinstance(layout.get("blocks"), list):
+        errs.append("layout: blocks is not a list")
+    if validator is not None:
+        for e in validator.iter_errors(layout):
+            loc = "/".join(str(p) for p in e.absolute_path)
+            errs.append(f"layout: schema: {loc}: {e.message}"[:300])
+    if cfg.get("check_literal_amounts", True):
+        errs += check_literal_amounts(layout, cfg.get("binding_pattern") or DEFAULT_BINDING_PATTERN)
+    return errs

@@ -31,6 +31,20 @@ SCHEMA: dict[str, Any] = {
         "trust_remote_code?": bool,
     },
     "output_dir?": str,
+    # App contract the exported artifact must satisfy (see docs/CONTRACT.md).
+    "contract?": {
+        "tool_call_format?": str,
+        "schema_version?": (str, type(None)),
+        "tools_version?": (str, type(None)),
+        "tools_file?": str,
+        "context_length?": int,
+        "enable_thinking?": bool,
+        "sampling?": {
+            "temperature?": _NUM,
+            "top_p?": _NUM,
+            "top_k?": int,
+        },
+    },
     "datagen?": {
         "generator?": str,            # plugin "file.py:func" returning {"train": [...], "valid": [...], "test": [...]}
         "generator_config?": str,
@@ -55,6 +69,14 @@ SCHEMA: dict[str, Any] = {
             },
             "dedupe?": bool,
             "heldout_split?": str,    # split name treated as held-out (never trained on)
+            # Placeholder checks for the v5 generative-UI layout target (pending contract).
+            "layout?": {
+                "enabled?": bool,       # off by default until contract/layout.schema.json is pinned
+                "skills?": [str],       # skills whose final assistant turn is a layout; empty = final turn contains a layout object
+                "schema?": str,         # path to the layout JSON schema (contract/layout.schema.json once pinned)
+                "check_literal_amounts?": bool,
+                "binding_pattern?": str, # regex for binding ids such as {goal.dining.projected}
+            },
         },
     },
     "sft?": {
@@ -144,6 +166,12 @@ SCHEMA: dict[str, Any] = {
         },
         "chat_template?": str,
         "out_dir?": str,
+        "artifact_stem?": str,     # output file stem, e.g. qwen3_5-2b-acct -> qwen3_5-2b-acct-Q4_K_M.gguf
+        "manifest?": {
+            "enabled?": bool,
+            "default_quant?": str,  # quant whose sidecar is also written as model-manifest.json
+            "chat_template_id?": str,
+        },
     },
 }
 
@@ -197,7 +225,10 @@ DEFAULTS: dict[str, Any] = {
         "output_dir": "outputs/{name}/data",
         "teacher": {"enabled": False, "api_key_env": "MLF_TEACHER_API_KEY", "temperature": 0.7, "max_tokens": 1024},
         "verify": {"json_skills": [], "schemas": {}, "grounding": {"enabled": True, "skills": [], "fields": []},
-                   "dedupe": True, "heldout_split": "test"},
+                   "dedupe": True, "heldout_split": "test",
+                   "layout": {"enabled": False, "skills": [], "check_literal_amounts": True,
+                              "binding_pattern": r"\{[a-z][a-z0-9_]*(\.[a-z0-9_]+)+\}"}},
+
     },
     "sft": {
         "backend": "trl",
@@ -226,6 +257,7 @@ DEFAULTS: dict[str, Any] = {
         "targets": ["gguf"],
         "quantizations": ["Q4_K_M", "Q8_0"],
         "imatrix": {"enabled": True, "chunks": 200, "ctx": 2048},
+        "manifest": {"enabled": True, "default_quant": "Q4_K_M"},
     },
 }
 

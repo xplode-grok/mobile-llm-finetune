@@ -2,7 +2,7 @@
 
 A pipeline for fine-tuning small LLMs so they run **directly inside mobile apps** on iOS and Android. It covers data generation and filtering, LoRA/QLoRA supervised fine-tuning, alignment, evaluation of the quantized export, and export to on-device formats (GGUF via llama.cpp first; MLX and LiteRT later).
 
-It is maintained as a long-lived project: new recipes, methods and evals are added over time. See [docs/ROADMAP.md](docs/ROADMAP.md) and the living methods comparison in [docs/METHODS.md](docs/METHODS.md).
+It is maintained as a long-lived project: new recipes, methods and evals are added over time. See [docs/ROADMAP.md](docs/ROADMAP.md) and the living methods comparison in [docs/METHODS.md](docs/METHODS.md), and the app contract in [docs/CONTRACT.md](docs/CONTRACT.md).
 
 The first recipe is **Lumen**, an on-device personal accountant model: [recipes/lumen-accountant/](recipes/lumen-accountant/). Plan: Qwen3.5-2B with bf16 LoRA, exported to GGUF Q4_K_M (about 1.3 GB), served by llama.cpp on both platforms. Nothing has been trained yet.
 

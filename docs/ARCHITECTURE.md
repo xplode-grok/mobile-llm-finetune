@@ -16,7 +16,7 @@
  align (optional) ──► GRPO with code-verifier rewards, or DPO on preference pairs ──► adapter
      |
      v
- export ──► merge LoRA ──► GGUF bf16 ──► imatrix ──► Q4_K_M (ships) + Q8_0 (reference)   [MLX, LiteRT: stubs]
+ export ──► merge LoRA ──► GGUF bf16 ──► imatrix ──► Q4_K_M (ships) + Q8_0 (reference) + model-manifest.json   [MLX, LiteRT: stubs]
      |
      v
  eval ──► llama-server on the quantized artifact  vs  few-shot quantized base model ──► report + deltas
@@ -52,7 +52,9 @@ One YAML file per recipe. Paths are relative to the recipe directory. Unknown ke
 | `sft.gaming_guard.{enabled, command, processes, check_every_steps, timeout_s, busy_exit_code}` | pause when the host is busy |
 | `align.{method, reward_verifier, tasks, beta, num_generations, lr, max_steps}` | `none`, `grpo` or `dpo` |
 | `eval.{test_file, scorer, artifact, reference_artifact, base_model_artifact, few_shot, server, max_tokens, limit, grammar_check}` | evaluation of the quantized export |
-| `export.{targets, llama_cpp_dir, quantizations, imatrix, chat_template, out_dir}` | export targets and quantization |
+| `export.{targets, llama_cpp_dir, quantizations, imatrix, chat_template, out_dir, artifact_stem, manifest}` | export targets, quantization, artifact naming and `model-manifest.json` sidecar |
+| `contract.{tool_call_format, enable_thinking, tools_file, schema_version, tools_version, context_length, sampling}` | app contract recorded in the manifest (see [CONTRACT.md](CONTRACT.md)) |
+| `datagen.verify.layout.{enabled, skills, schema, check_literal_amounts, binding_pattern}` | placeholder v5 layout checks, off by default |
 
 ## Resumable training
 

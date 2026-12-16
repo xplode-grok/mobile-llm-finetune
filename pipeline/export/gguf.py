@@ -21,7 +21,8 @@ def llama_cpp_dir(cfg: dict) -> Path:
 def plan_commands(merged: Path, out_dir: Path, name: str, cfg: dict, calib: Path | None) -> list[list[str]]:
     lcpp = llama_cpp_dir(cfg)
     binf = lcpp / "build" / "bin"
-    bf16 = out_dir / f"{name}-bf16.gguf"
+    stem = cfg.get("artifact_stem") or name
+    bf16 = out_dir / f"{stem}-bf16.gguf"
     cmds = [[sys.executable, str(lcpp / "convert_hf_to_gguf.py"), str(merged), "--outtype", "bf16", "--outfile", str(bf16)]]
     im = cfg.get("imatrix") or {}
     imatrix = out_dir / "imatrix.dat"
@@ -33,7 +34,7 @@ def plan_commands(merged: Path, out_dir: Path, name: str, cfg: dict, calib: Path
         cmd = [str(binf / "llama-quantize")]
         if use_im and q.upper().startswith("Q4"):
             cmd += ["--imatrix", str(imatrix)]
-        cmds.append([*cmd, str(bf16), str(out_dir / f"{name}-{q}.gguf"), q])
+        cmds.append([*cmd, str(bf16), str(out_dir / f"{stem}-{q}.gguf"), q])
     return cmds
 
 

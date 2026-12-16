@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ..config import Recipe
 from . import gguf as gguf_mod
+from . import manifest as manifest_mod
 from .stubs import LiteRTExporter, MLXExporter
 
 
@@ -72,11 +73,15 @@ def run_export(recipe: Recipe, dry_run: bool = False, skip_merge: bool = False) 
                 print(f"[gguf] merge {adapter} -> {merged}")
                 for c in cmds:
                     print("  " + gguf_mod.fmt(c))
+                if (ex.get("manifest") or {}).get("enabled", True):
+                    manifest_mod.write_manifests(recipe, out_dir, dry_run=True)
                 continue
             if not skip_merge:
                 merge_adapter(recipe.data["base_model"]["id"], adapter, merged)
             out_dir.mkdir(parents=True, exist_ok=True)
             gguf_mod.run(cmds)
+            if (ex.get("manifest") or {}).get("enabled", True):
+                manifest_mod.write_manifests(recipe, out_dir)
         elif target == "mlx":
             if dry_run:
                 print("[mlx] stub: planned for R5")

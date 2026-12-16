@@ -1,0 +1,30 @@
+{
+ "seed": 1337,
+ "config": "config.sample.json",
+ "counts": {
+  "train": {
+   "categorize": 60,
+   "nudge": 50,
+   "onboarding": 60,
+   "parse": 120,
+   "tools": 100,
+   "tax": 60
+  },
+  "valid": {
+   "tools": 12,
+   "onboarding": 8,
+   "parse": 15,
+   "categorize": 8,
+   "nudge": 6,
+   "tax": 8
+  },
+  "test": {
+   "parse": 40,
+   "onboarding": 25,
+   "tools": 40,
+   "tax": 25,
+   "categorize": 20,
+   "nudge": 20
+  }
+ }
+}

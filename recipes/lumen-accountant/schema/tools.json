@@ -1,0 +1,395 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "query_ledger",
+   "description": "Run ONE read-only SQLite SELECT on the local ledger. Returns rows as JSON; *_minor columns come back as formatted money in home currency.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string",
+      "description": "A single SELECT statement"
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "get_spending_summary",
+   "description": "Spending totals for a period, optionally grouped and compared. Comparisons and percentages are computed by the tool.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "period": {
+      "type": "string",
+      "description": "YYYY-MM, YYYY, or one of this_month,last_month,ytd,last_12m"
+     },
+     "group_by": {
+      "type": "string",
+      "enum": [
+       "category",
+       "merchant",
+       "week",
+       "day"
+      ]
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "food_dining",
+       "groceries",
+       "transport",
+       "fuel",
+       "shopping",
+       "utilities",
+       "telecom",
+       "housing_rent",
+       "health_medical",
+       "insurance",
+       "education",
+       "entertainment",
+       "subscriptions",
+       "travel",
+       "personal_care",
+       "gifts_donations",
+       "fees_charges",
+       "transfers",
+       "income_salary",
+       "income_other",
+       "investments",
+       "taxes_government",
+       "cash_withdrawal",
+       "business_expense",
+       "other"
+      ]
+     },
+     "compare_to": {
+      "type": "string",
+      "enum": [
+       "previous_period",
+       "rolling_3m_avg",
+       "same_period_last_year"
+      ]
+     }
+    },
+    "required": [
+     "period"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "get_budget_status",
+   "description": "Budget limits vs. spent and projected month-end spend, per category.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "period": {
+      "type": "string",
+      "description": "YYYY-MM, YYYY, or one of this_month,last_month,ytd,last_12m"
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "food_dining",
+       "groceries",
+       "transport",
+       "fuel",
+       "shopping",
+       "utilities",
+       "telecom",
+       "housing_rent",
+       "health_medical",
+       "insurance",
+       "education",
+       "entertainment",
+       "subscriptions",
+       "travel",
+       "personal_care",
+       "gifts_donations",
+       "fees_charges",
+       "transfers",
+       "income_salary",
+       "income_other",
+       "investments",
+       "taxes_government",
+       "cash_withdrawal",
+       "business_expense",
+       "other"
+      ]
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "list_recurring",
+   "description": "Detected recurring charges (subscriptions, bills) with amount history.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "active",
+       "new",
+       "price_changed",
+       "all"
+      ]
+     }
+    },
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "calculate",
+   "description": "Evaluate an arithmetic expression exactly (decimal). Use for ANY math.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "expression": {
+      "type": "string",
+      "description": "e.g. (12500.00 - 9800.50) / 3"
+     }
+    },
+    "required": [
+     "expression"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "search_rules",
+   "description": "Search the installed jurisdiction rules pack. Returns rule snippets with ids.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "deduction",
+        "allowance",
+        "credit",
+        "deadline",
+        "investment",
+        "income",
+        "filing",
+        "vat",
+        "social_security"
+       ]
+      }
+     },
+     "top_k": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "get_tax_profile",
+   "description": "Return the user's tax profile from onboarding.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "get_tax_aggregates",
+   "description": "Code-computed totals for a tax year: income by type, deductible spend by rule, used/remaining room per rule, estimated savings.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "tax_year": {
+      "type": "string",
+      "description": "YYYY"
+     }
+    },
+    "required": [
+     "tax_year"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "update_transaction_category",
+   "description": "Change a transaction's category; optionally remember it for the merchant.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "transaction_id": {
+      "type": "integer"
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "food_dining",
+       "groceries",
+       "transport",
+       "fuel",
+       "shopping",
+       "utilities",
+       "telecom",
+       "housing_rent",
+       "health_medical",
+       "insurance",
+       "education",
+       "entertainment",
+       "subscriptions",
+       "travel",
+       "personal_care",
+       "gifts_donations",
+       "fees_charges",
+       "transfers",
+       "income_salary",
+       "income_other",
+       "investments",
+       "taxes_government",
+       "cash_withdrawal",
+       "business_expense",
+       "other"
+      ]
+     },
+     "apply_to_merchant": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "transaction_id",
+     "category"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "set_budget",
+   "description": "Create or change a monthly budget for a category (home currency).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "category": {
+      "type": "string",
+      "enum": [
+       "food_dining",
+       "groceries",
+       "transport",
+       "fuel",
+       "shopping",
+       "utilities",
+       "telecom",
+       "housing_rent",
+       "health_medical",
+       "insurance",
+       "education",
+       "entertainment",
+       "subscriptions",
+       "travel",
+       "personal_care",
+       "gifts_donations",
+       "fees_charges",
+       "transfers",
+       "income_salary",
+       "income_other",
+       "investments",
+       "taxes_government",
+       "cash_withdrawal",
+       "business_expense",
+       "other"
+      ]
+     },
+     "amount": {
+      "type": "string",
+      "description": "decimal string"
+     }
+    },
+    "required": [
+     "category",
+     "amount"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "update_tax_profile",
+   "description": "Record onboarding answers.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "updates": {
+      "type": "object",
+      "description": "field -> value, fields from the profile schema"
+     }
+    },
+    "required": [
+     "updates"
+    ]
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ask_user",
+   "description": "Ask the user one onboarding question; the app renders options as quick replies.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "question": {
+      "type": "string"
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "field",
+     "question"
+    ]
+   }
+  }
+ }
+]

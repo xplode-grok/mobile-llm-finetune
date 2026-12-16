@@ -1,0 +1,217 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Jurisdiction rules pack",
+ "type": "object",
+ "required": [
+  "pack_id",
+  "jurisdiction",
+  "tax_year",
+  "version",
+  "published",
+  "sources",
+  "profile_schema",
+  "rules"
+ ],
+ "properties": {
+  "pack_id": {
+   "type": "string"
+  },
+  "jurisdiction": {
+   "type": "string",
+   "description": "ISO 3166 code, optional subdivision e.g. US-CA"
+  },
+  "tax_year": {
+   "type": "string"
+  },
+  "version": {
+   "type": "string",
+   "description": "semver; app keeps last 2 for diffing"
+  },
+  "published": {
+   "type": "string",
+   "format": "date"
+  },
+  "signature": {
+   "type": "string",
+   "description": "Ed25519 over canonical JSON; app pins publisher key"
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "url"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "currency": {
+   "type": "string"
+  },
+  "profile_schema": {
+   "type": "array",
+   "description": "Onboarding fields; the model asks the highest-priority unanswered field whose ask_if holds",
+   "items": {
+    "type": "object",
+    "required": [
+     "field",
+     "priority",
+     "type"
+    ],
+    "properties": {
+     "field": {
+      "type": "string"
+     },
+     "priority": {
+      "type": "integer"
+     },
+     "type": {
+      "enum": [
+       "country",
+       "enum",
+       "multi",
+       "bool",
+       "int",
+       "money",
+       "text"
+      ]
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ask_if": {
+      "type": "object",
+      "required": [
+       "field",
+       "op",
+       "value"
+      ],
+      "properties": {
+       "field": {
+        "type": "string"
+       },
+       "op": {
+        "enum": [
+         "eq",
+         "in",
+         "contains"
+        ]
+       },
+       "value": {}
+      }
+     }
+    }
+   }
+  },
+  "rules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "tags",
+     "text",
+     "source_id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}(-[A-Z]{2})?-\\d{4}-[A-Z]+-\\d+$"
+     },
+     "title": {
+      "type": "string"
+     },
+     "tags": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "text": {
+      "type": "string",
+      "description": "Plain-language rule shown to the model and the user"
+     },
+     "source_id": {
+      "type": "string"
+     },
+     "section": {
+      "type": "string"
+     },
+     "effective": {
+      "type": "object",
+      "properties": {
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": "string"
+       }
+      }
+     },
+     "applies_if": {
+      "type": "array",
+      "description": "Profile predicates (same shape as ask_if), evaluated by code"
+     },
+     "compute": {
+      "type": "object",
+      "description": "Machine-readable parameters for the code rules engine (never read by the model)",
+      "properties": {
+       "kind": {
+        "enum": [
+         "cap",
+         "pct_of_income_capped",
+         "pct_of_net_income",
+         "flat_allowance",
+         "per_unit_allowance",
+         "multiplier",
+         "deadline",
+         "full"
+        ]
+       },
+       "categories": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "cap": {
+        "type": "string"
+       },
+       "pct": {
+        "type": "string"
+       },
+       "amount": {
+        "type": "string"
+       },
+       "combined_with": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "combined_cap": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

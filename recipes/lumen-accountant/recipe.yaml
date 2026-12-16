@@ -1,0 +1,107 @@
+# Lumen on-device personal accountant: first recipe of the mobile fine-tuning pipeline.
+# Paths are relative to this directory. Secrets never go here (teacher API key: env MLF_TEACHER_API_KEY).
+name: lumen-accountant
+description: On-device personal accountant (parse, categorize, tools, tax, nudge, onboarding) for iOS and Android via llama.cpp.
+
+base_model:
+  id: Qwen/Qwen3.5-2B
+  fallback: Qwen/Qwen3-1.7B
+
+output_dir: outputs/lumen-accountant
+
+datagen:
+  generator: adapter.py:generate
+  generator_config: gen/config.full.json     # 40k train / 1.1k valid / 2.2k test; use gen/config.sample.json for a quick run
+  output_dir: outputs/lumen-accountant/data
+  teacher:
+    enabled: false                            # optional paraphrase augmentation of prose targets (nudge, answers)
+    base_url: http://127.0.0.1:8000/v1
+    model: ""
+    api_key_env: MLF_TEACHER_API_KEY
+    tasks: [nudge, tools]
+  verify:
+    recipe_verifier: adapter.py:verify_row
+    json_skills: [parse, categorize]
+    schemas:
+      parse: schema/transaction.schema.json
+    grounding:
+      enabled: true
+      skills: [parse, categorize]
+      fields: [amount, balance_after, original_amount, fee, account, reference, n, of]
+    dedupe: true
+    heldout_split: test
+
+sft:
+  backend: trl                                # trl | unsloth
+  method: lora                                # bf16 LoRA; QLoRA is not recommended for Qwen3.5 (see DESIGN.md)
+  max_seq_len: 3072
+  chat_template_kwargs: {enable_thinking: false}
+  loss_mask: assistant_spans
+  skill_repeat: {parse: 1, categorize: 1, tools: 1, nudge: 2, tax: 1, onboarding: 1}
+  lora:
+    r: 32
+    alpha: 32
+    dropout: 0.05
+    # Qwen3.5 text stack: 18 Gated-DeltaNet + 6 full-attention layers. in_proj_a/in_proj_b stay frozen.
+    target_modules: [q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj, gate_proj, up_proj, down_proj]
+    exclude_modules: ".*(visual|mtp).*"
+  # Sized for the training host: RTX 5070 Ti, 16 GB, under WSL2 (docs/TRAINING_HOST.md).
+  train:
+    epochs: 2
+    lr: 2.0e-4
+    lr_scheduler: cosine
+    warmup_ratio: 0.03
+    weight_decay: 0.0
+    per_device_batch: 2
+    grad_accum: 16                            # effective batch 32
+    bf16: true
+    gradient_checkpointing: true
+    eval_steps: 200
+    logging_steps: 10
+    seed: 3407
+  checkpoint:
+    save_steps: 200                           # resume with: mlf train --recipe ... --resume
+    save_total_limit: 3
+  gaming_guard:
+    enabled: false                            # enable on the shared gaming PC
+    command: [bash, scripts/gaming_guard.sh]
+    processes: [BlackDesert64.exe, "Wow*.exe"]
+    check_every_steps: 25
+    timeout_s: 30
+    busy_exit_code: 75
+
+align:
+  method: none                                # R2: grpo on parse/tool-call tasks
+  reward_verifier: adapter.py:verify_row
+  tasks: [parse, tools, onboarding]
+  num_generations: 8
+  beta: 0.04
+
+eval:
+  test_file: outputs/lumen-accountant/data/test.jsonl
+  scorer: adapter.py:score
+  artifact: outputs/lumen-accountant/gguf/lumen-accountant-Q4_K_M.gguf
+  reference_artifact: outputs/lumen-accountant/gguf/lumen-accountant-Q8_0.gguf
+  base_model_artifact: models/Qwen3.5-2B-Q4_K_M.gguf
+  few_shot:
+    k: 3
+    examples_file: outputs/lumen-accountant/data/valid.jsonl
+  server:
+    binary: llama-server
+    host: 127.0.0.1
+    port: 8089
+    ctx: 8192
+    extra_args: [--jinja]
+  max_tokens: 1024
+  grammar_check: true
+
+export:
+  targets: [gguf]
+  quantizations: [Q4_K_M, Q8_0]
+  imatrix:
+    enabled: true
+    calibration_file: outputs/lumen-accountant/data/valid.jsonl
+    chunks: 200
+    ctx: 2048
+  chat_template: chat_template/qwen3_5.jinja
+  out_dir: outputs/lumen-accountant/gguf

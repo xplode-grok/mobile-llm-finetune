@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mobile-llm-finetune: fine-tuning small LLMs for mobile apps</title>
+<meta name="description" content="A pipeline for fine-tuning small LLMs so they run directly inside iOS and Android apps.">
+<style>
+  :root { --bg:#0f1419; --panel:#171e26; --ink:#e6edf3; --muted:#9fb0c0; --accent:#4fb3ff; --accent2:#7ee0a3; --line:#2a3642; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0 0 8px; }
+  header p.lead { color: var(--muted); font-size: 1.15rem; margin-top: 0; }
+  a { color: var(--accent); }
+  h2 { margin-top: 48px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .card h3 { margin:0 0 6px; font-size:1.05rem; color:var(--accent2); }
+  .card p { margin:0; color:var(--muted); }
+  figure { margin: 16px 0; background: var(--panel); border:1px solid var(--line); border-radius:10px; padding: 12px; overflow-x: auto; }
+  figure svg { display:block; width:100%; height:auto; min-width: 640px; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 8px; }
+  pre { background:#0b0f13; border:1px solid var(--line); border-radius:8px; padding:14px 16px; overflow-x:auto; font-size:.9rem; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 8px 10px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  footer { margin-top: 56px; color: var(--muted); font-size: .9rem; }
+  .note { color: var(--muted); font-size: .95rem; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>mobile-llm-finetune</h1>
+  <p class="lead">A pipeline for fine-tuning small LLMs so they run <strong>directly inside mobile apps</strong> on iOS and Android.</p>
+  <p><a href="https://github.com/xplode-grok/mobile-llm-finetune">GitHub repository</a> &middot; Apache-2.0</p>
+</header>
+
+<section>
+  <h2>Purpose</h2>
+  <p>The project turns a small base model into a task-specific model that ships inside an app and runs on the phone, with no server round trip. It covers data generation and filtering, LoRA/QLoRA supervised fine-tuning, alignment, export to on-device formats, and evaluation of the quantized artifact that the app actually ships.</p>
+  <p>It is maintained as a long-lived project: new recipes, methods and evals are added over time, and a method only becomes the default after it beats the current one on this project's own evals.</p>
+</section>
+
+<section>
+  <h2>Architecture</h2>
+  <figure>
+    <svg viewBox="0 0 1040 330" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+      <title id="arch-title">mobile-llm-finetune pipeline architecture</title>
+      <desc id="arch-desc">Recipe YAML feeds data generation with verifiers, then LoRA or QLoRA supervised fine-tuning with resumable checkpoints and a host guard, then optional GRPO or DPO alignment, then export to GGUF Q4_K_M with MLX and LiteRT planned, then evaluation of the quantized artifact against the base model, then the mobile app running llama.cpp.</desc>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#9fb0c0"/>
+        </marker>
+        <style>
+          .box { fill:#1f2a35; stroke:#3b4d5e; stroke-width:1.5; }
+          .box.final { fill:#173326; stroke:#3f8f64; }
+          .t { fill:#e6edf3; font:600 15px system-ui,sans-serif; text-anchor:middle; }
+          .s { fill:#9fb0c0; font:12.5px system-ui,sans-serif; text-anchor:middle; }
+          .edge { stroke:#9fb0c0; stroke-width:1.8; fill:none; marker-end:url(#arrow); }
+          .lbl { fill:#7ee0a3; font:12px system-ui,sans-serif; text-anchor:middle; }
+        </style>
+      </defs>
+
+      <!-- row 1 -->
+      <g>
+        <rect class="box" x="20" y="40" width="210" height="84" rx="10"/>
+        <text class="t" x="125" y="76">Recipe YAML</text>
+        <text class="s" x="125" y="98">one config per app model</text>
+      </g>
+      <g>
+        <rect class="box" x="290" y="40" width="210" height="84" rx="10"/>
+        <text class="t" x="395" y="70">datagen + verifiers</text>
+        <text class="s" x="395" y="91">generator / teacher</text>
+        <text class="s" x="395" y="108">schema, grounding, dedupe</text>
+      </g>
+      <g>
+        <rect class="box" x="560" y="40" width="220" height="84" rx="10"/>
+        <text class="t" x="670" y="70">LoRA / QLoRA SFT</text>
+        <text class="s" x="670" y="91">TRL, assistant-only loss</text>
+        <text class="s" x="670" y="108">resumable + host guard</text>
+      </g>
+      <g>
+        <rect class="box" x="830" y="40" width="190" height="84" rx="10"/>
+        <text class="t" x="925" y="76">align (optional)</text>
+        <text class="s" x="925" y="98">GRPO / DPO</text>
+      </g>
+
+      <path class="edge" d="M230,82 L286,82"/>
+      <path class="edge" d="M500,82 L556,82"/>
+      <path class="edge" d="M780,82 L826,82"/>
+
+      <!-- connector down -->
+      <path class="edge" d="M925,124 L925,170 L925,196"/>
+
+      <!-- row 2 (right to left) -->
+      <g>
+        <rect class="box" x="800" y="200" width="220" height="90" rx="10"/>
+        <text class="t" x="910" y="230">export</text>
+        <text class="s" x="910" y="251">merge LoRA, GGUF Q4_K_M</text>
+        <text class="s" x="910" y="268">MLX / LiteRT (planned)</text>
+      </g>
+      <g>
+        <rect class="box" x="440" y="200" width="260" height="90" rx="10"/>
+        <text class="t" x="570" y="230">quantized eval vs base</text>
+        <text class="s" x="570" y="251">Q4_K_M artifact vs few-shot</text>
+        <text class="s" x="570" y="268">quantized base model</text>
+      </g>
+      <g>
+        <rect class="box final" x="60" y="200" width="280" height="90" rx="10"/>
+        <text class="t" x="200" y="230">mobile app</text>
+        <text class="s" x="200" y="251">llama.cpp on iOS and Android</text>
+        <text class="s" x="200" y="268">on-device inference</text>
+      </g>
+
+      <path class="edge" d="M800,245 L704,245"/>
+      <path class="edge" d="M440,245 L344,245"/>
+      <text class="lbl" x="752" y="236">report</text>
+    </svg>
+    <figcaption>End-to-end flow. Evaluation always runs on the quantized exported artifact, the file the app ships, never on the bf16 merged model alone.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Stages</h2>
+  <div class="cards">
+    <div class="card"><h3>1. Recipe YAML</h3><p>One YAML file per app model drives every stage. Unknown keys and wrong types are rejected. Each recipe plugs in through <code>path/to/file.py:function</code> references: generator, recipe verifier, eval scorer and alignment reward verifier.</p></div>
+    <div class="card"><h3>2. datagen + verifiers</h3><p>A synthetic generator plugin and/or an optional teacher model produce chat-format rows. Code verifiers check schema, JSON, numeric grounding, duplicates and held-out leakage, then split into train, valid and test JSONL.</p></div>
+    <div class="card"><h3>3. LoRA / QLoRA SFT</h3><p>Supervised fine-tuning through TRL with assistant-only loss masking. Checkpoints are written periodically and <code>--resume</code> continues from the latest one, refusing if the recipe or data changed. An optional host guard pauses training when the shared GPU host is busy.</p></div>
+    <div class="card"><h3>4. align (optional)</h3><p>GRPO with rewards from the same code verifiers, or DPO on preference pairs. Off by default (<code>align.method: none</code>).</p></div>
+    <div class="card"><h3>5. export</h3><p>Merge the LoRA adapter, convert to GGUF, optionally build an importance matrix, and quantize to Q4_K_M (ships) plus Q8_0 (reference). MLX and LiteRT targets are stubs for later.</p></div>
+    <div class="card"><h3>6. quantized eval vs base</h3><p><code>llama-server</code> runs the quantized artifact and the base model quantized the same way, prompted few-shot. Reports cover JSON validity, grammar checks, tokens-to-answer, and recipe metrics such as field and tool-call accuracy.</p></div>
+    <div class="card"><h3>7. mobile app</h3><p>The exported GGUF runs with llama.cpp inside the iOS or Android app.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>First recipe: Lumen</h2>
+  <p><strong>Lumen</strong> is an on-device personal accountant model (<a href="https://github.com/xplode-grok/mobile-llm-finetune/tree/main/recipes/lumen-accountant">recipes/lumen-accountant/</a>). The plan is Qwen3.5-2B with bf16 LoRA, exported to GGUF Q4_K_M (about 1.3 GB) and served by llama.cpp on both platforms. It covers parsing, categorization, tool calls, tax questions, nudges and onboarding. Nothing has been trained yet.</p>
+  <table>
+    <tr><th>Item</th><th>Plan</th></tr>
+    <tr><td>Base model</td><td><code>Qwen/Qwen3.5-2B</code> (fallback <code>Qwen/Qwen3-1.7B</code>)</td></tr>
+    <tr><td>Fine-tuning</td><td>bf16 LoRA, rank 32, 2 epochs</td></tr>
+    <tr><td>Export</td><td>GGUF Q4_K_M, Q8_0 as reference</td></tr>
+    <tr><td>Runtime</td><td>llama.cpp, 8192-token context</td></tr>
+    <tr><td>Training host</td><td>RTX 5070 Ti (16 GB) under WSL2 Ubuntu</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Documentation</h2>
+  <ul>
+    <li><a href="https://github.com/xplode-grok/mobile-llm-finetune/blob/main/docs/ARCHITECTURE.md">ARCHITECTURE.md</a>: stages, plugin interfaces, config schema, resumable training, host guard, evaluation contract.</li>
+    <li><a href="https://github.com/xplode-grok/mobile-llm-finetune/blob/main/docs/ROADMAP.md">ROADMAP.md</a>: phases R0 to R6 and the standing methods bake-off.</li>
+    <li><a href="https://github.com/xplode-grok/mobile-llm-finetune/blob/main/docs/METHODS.md">METHODS.md</a>: living comparison of methods in use, candidates, tried and rejected.</li>
+    <li><a href="https://github.com/xplode-grok/mobile-llm-finetune/blob/main/docs/TRAINING_HOST.md">TRAINING_HOST.md</a>: GPU host stack, memory budget, sharing the host with games, resuming.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Quickstart</h2>
+  <pre><code>git clone https://github.com/xplode-grok/mobile-llm-finetune.git
+cd mobile-llm-finetune
+python -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -e ".[gen,dev]"          # add ".[train]" on the GPU host
+
+R=recipes/lumen-accountant/recipe.yaml
+mlf datagen --recipe $R --generator-config gen/config.sample.json   # generate + verify + split
+mlf train   --recipe $R --dry-run                                   # resolved training plan
+mlf train   --recipe $R                                             # LoRA SFT (GPU)
+mlf train   --recipe $R --resume                                    # continue from the latest checkpoint
+mlf export  --recipe $R --dry-run                                   # merge + GGUF + Q4_K_M commands
+mlf eval    --recipe $R                                             # quantized artifact vs few-shot base
+mlf guard-check --recipe $R                                         # is the GPU host busy?
+
+python -m pytest                                                    # CPU-only tests</code></pre>
+  <p class="note">No secrets, tokens or model weights are committed. Teacher API keys are read from an environment variable.</p>
+</section>
+
+<footer>Licensed under Apache-2.0.</footer>
+</main>
+</body>
+</html>

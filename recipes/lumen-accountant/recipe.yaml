@@ -57,8 +57,8 @@ sft:
     lr_scheduler: cosine
     warmup_ratio: 0.03
     weight_decay: 0.0
-    per_device_batch: 2
-    grad_accum: 16                            # effective batch 32
+    per_device_batch: 1
+    grad_accum: 32                            # effective batch 32; micro-batch 1 keeps 248k-vocab logits inside 16 GB
     bf16: true
     gradient_checkpointing: true
     eval_steps: 200

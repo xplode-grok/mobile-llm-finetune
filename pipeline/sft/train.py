@@ -168,11 +168,20 @@ def warmup_steps_from_train(train_cfg: dict) -> float:
     return float(train_cfg.get("warmup_ratio", 0.0))
 
 
+def _sft_config_fields() -> set[str] | None:
+    try:
+        import dataclasses
+        from trl import SFTConfig
+        return {f.name for f in dataclasses.fields(SFTConfig)}
+    except Exception:
+        return None
+
+
 def build_sft_config_kwargs(sft: dict, run_dir: Path) -> dict:
     """Keyword arguments for trl.SFTConfig, verified against trl==0.29.1 and transformers==5.27.1."""
     t = sft["train"]
     ck = sft["checkpoint"]
-    return {
+    kw = {
         "output_dir": str(run_dir),
         "num_train_epochs": t["epochs"],
         "max_steps": t.get("max_steps", -1),
@@ -200,7 +209,18 @@ def build_sft_config_kwargs(sft: dict, run_dir: Path) -> dict:
         "optim": t["optim"],
         "dataset_kwargs": {"skip_prepare_dataset": True},
         "max_length": sft["max_seq_len"],
+        # Keep eval from gathering full 248k-vocab logits for the validation split.
+        "prediction_loss_only": True,
+        "eval_accumulation_steps": 1,
+        "train_sampling_strategy": "group_by_length",
     }
+    fields = _sft_config_fields()
+    if fields is None:
+        return kw
+    if "train_sampling_strategy" not in fields and "group_by_length" in fields:
+        kw.pop("train_sampling_strategy", None)
+        kw["group_by_length"] = True
+    return {k: v for k, v in kw.items() if k in fields}
 
 
 def build_sft_config(sft: dict, run_dir: Path):

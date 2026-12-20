@@ -26,6 +26,11 @@ def test_build_sft_config_kwargs_match_locked_trl_api(tmp_path):
     assert kw["optim"] == "adamw_torch_fused"
     assert kw["remove_unused_columns"] is False
     assert kw["report_to"] == "none"
+    assert kw["per_device_train_batch_size"] == 1
+    assert kw["gradient_accumulation_steps"] == 32
+    assert kw["prediction_loss_only"] is True
+    assert kw["eval_accumulation_steps"] == 1
+    assert kw["train_sampling_strategy"] == "group_by_length"
     source = (ROOT / "pipeline" / "sft" / "train.py").read_text()
     assert "warmup_ratio=" not in source
     kit = (ROOT / "recipes" / "lumen-accountant" / "train" / "train_sft.py").read_text()
@@ -46,3 +51,7 @@ def test_locked_sftconfig_instantiates_when_train_extras_present(tmp_path):
     assert args.warmup_steps == 0.03
     assert args.max_length == 3072
     assert args.dataset_kwargs == {"skip_prepare_dataset": True}
+    assert args.prediction_loss_only is True
+    assert args.eval_accumulation_steps == 1
+    assert args.train_sampling_strategy == "group_by_length"
+    assert args.per_device_train_batch_size == 1

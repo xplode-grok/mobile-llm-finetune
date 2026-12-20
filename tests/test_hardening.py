@@ -161,6 +161,7 @@ def test_run_or_resume_refuses_disabled_guard(tmp_path):
     assert "git fetch" not in text.replace("# Never git pull or git fetch.", "")
     assert "gaming_guard.enabled is false" in text
     assert "env -u MLF_TASKLIST" in text
+    assert 'PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"' in text
     recipe = tmp_path / "recipe.yaml"
     recipe.write_text(
         "name: tmp-recipe\n"

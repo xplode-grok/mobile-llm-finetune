@@ -11,6 +11,8 @@ def test_lumen_recipe_loads_with_defaults():
     sft = r.section("sft")
     assert sft["method"] == "lora" and sft["train"]["bf16"] is True
     assert sft["train"]["gradient_checkpointing"] is True
+    assert sft["train"]["per_device_batch"] == 1
+    assert sft["train"]["grad_accum"] == 32
     assert sft["train"]["per_device_batch"] * sft["train"]["grad_accum"] == 32
     assert sft["checkpoint"]["save_steps"] >= 1
     assert sft["gaming_guard"]["busy_exit_code"] == 75

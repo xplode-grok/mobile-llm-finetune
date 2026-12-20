@@ -41,7 +41,7 @@ export LLAMA_CPP=$HOME/llama.cpp
 
 ## Memory budget
 
-The Lumen default is sized for 16 GB: bf16 LoRA, gradient checkpointing, micro-batch 2 with gradient accumulation 16 (effective batch 32), max sequence length 3072. If a run runs out of memory, lower `sft.train.per_device_batch` to 1 and raise `grad_accum` to 32 first.
+The Lumen default is sized for 16 GB: bf16 LoRA, gradient checkpointing, micro-batch 1 with gradient accumulation 32 (effective batch 32), max sequence length 3072. Micro-batch 1 keeps Qwen3.5's 248,320-token vocab logits and gradients inside 16 GB. `scripts/run_or_resume.sh` sets `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` unless that variable is already set.
 
 ## Shared with gaming
 

@@ -5,7 +5,12 @@ description: On-device personal accountant (parse, categorize, tools, tax, nudge
 
 base_model:
   id: Qwen/Qwen3.5-2B
+  revision: "15852e8c16360a2fea060d615a32b45270f8a8fc"
+  sha256_manifest: base_model.sha256.json
   fallback: Qwen/Qwen3-1.7B
+  fallback_revision: "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+  fallback_sha256_manifest: base_model.fallback.sha256.json
+  trust_remote_code: false
 
 output_dir: outputs/lumen-accountant
 
@@ -63,12 +68,16 @@ sft:
     save_steps: 200                           # resume with: mlf train --recipe ... --resume
     save_total_limit: 3
   gaming_guard:
-    enabled: false                            # enable on the shared gaming PC
+    enabled: true                             # shared gaming PC; required for the 04:00 ICT schedule
     command: [bash, scripts/gaming_guard.sh]
-    processes: [BlackDesert64.exe, "Wow*.exe"]
+    processes: [BlackDesert64.exe, "Wow*.exe", MonsterHunterWilds.exe, "MonsterHunter*"]
     check_every_steps: 25
     timeout_s: 30
     busy_exit_code: 75
+  schedule:
+    timezone: Asia/Bangkok
+    local_time: "04:00"
+    label: ICT
 
 align:
   method: none                                # R2: grpo on parse/tool-call tasks
@@ -97,6 +106,7 @@ eval:
 
 export:
   targets: [gguf]
+  llama_cpp_revision: "18e1bd7e513971330432b4d0f5b217cf5237dbc1"
   quantizations: [Q4_K_M, Q8_0]
   imatrix:
     enabled: true

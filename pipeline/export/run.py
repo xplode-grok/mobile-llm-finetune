@@ -1,21 +1,25 @@
 """`mlf export`: merge the adapter, then produce each configured target."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from ..config import Recipe
+from ..hub import HubError, prepare_base_model, require_train_export_pins
 from . import gguf as gguf_mod
 from .stubs import LiteRTExporter, MLXExporter
 
 
-def merge_adapter(base_model: str, adapter: Path, merged: Path) -> None:
+def merge_adapter(recipe: Recipe, adapter: Path, merged: Path) -> None:
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    base = AutoModelForCausalLM.from_pretrained(base_model, dtype=torch.bfloat16)
+    pinned = prepare_base_model(recipe)
+    name = pinned["model_id"]
+    base = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, **pinned["pretrained_kwargs"])
     model = PeftModel.from_pretrained(base, adapter).merge_and_unload()
     model.save_pretrained(merged, safe_serialization=True)
-    AutoTokenizer.from_pretrained(base_model).save_pretrained(merged)
+    AutoTokenizer.from_pretrained(name, **pinned["tokenizer_kwargs"]).save_pretrained(merged)
 
 
 def write_calibration(recipe: Recipe, calib: Path) -> Path | None:
@@ -43,6 +47,12 @@ def write_calibration(recipe: Recipe, calib: Path) -> Path | None:
 
 
 def run_export(recipe: Recipe, dry_run: bool = False, skip_merge: bool = False) -> int:
+    try:
+        require_train_export_pins(recipe)
+        gguf_mod.pinned_llama_cpp_revision(recipe.section("export"))
+    except (HubError, gguf_mod.LlamaCppError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     ex = recipe.section("export")
     out_root = recipe.output_dir()
     adapter = out_root / "align" / "adapter"
@@ -68,15 +78,21 @@ def run_export(recipe: Recipe, dry_run: bool = False, skip_merge: bool = False) 
                     calib = write_calibration(recipe, out_dir / "calib.txt")
             cmds = gguf_mod.plan_commands(merged, out_dir, name, ex, calib)
             print(f"[gguf] adapter: {adapter}")
+            print(f"[gguf] llama.cpp revision: {gguf_mod.pinned_llama_cpp_revision(ex)}")
             if dry_run:
                 print(f"[gguf] merge {adapter} -> {merged}")
                 for c in cmds:
                     print("  " + gguf_mod.fmt(c))
                 continue
+            try:
+                gguf_mod.verify_llama_cpp_checkout(ex)
+            except gguf_mod.LlamaCppError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 2
             if not skip_merge:
-                merge_adapter(recipe.data["base_model"]["id"], adapter, merged)
+                merge_adapter(recipe, adapter, merged)
             out_dir.mkdir(parents=True, exist_ok=True)
-            gguf_mod.run(cmds)
+            gguf_mod.run(cmds, ex)
         elif target == "mlx":
             if dry_run:
                 print("[mlx] stub: planned for R5")

@@ -90,6 +90,7 @@ def plan(recipe: Recipe) -> dict:
     return {
         "recipe": recipe.name,
         "base_model": recipe.data["base_model"]["id"],
+        "revision": recipe.data["base_model"].get("revision"),
         "backend": sft["backend"],
         "method": sft["method"],
         "train_file": str(train_file),
@@ -109,14 +110,18 @@ def plan(recipe: Recipe) -> dict:
 
 def _load_model(recipe: Recipe):
     import torch
+    from ..hub import prepare_base_model
     sft = recipe.section("sft")
-    name = recipe.data["base_model"]["id"]
+    pinned = prepare_base_model(recipe)
+    name = pinned["model_id"]
     lc = sft["lora"]
     qlora = sft["method"] == "qlora"
     if sft["backend"] == "unsloth":
         from unsloth import FastLanguageModel
-        model, tok = FastLanguageModel.from_pretrained(model_name=name, max_seq_length=sft["max_seq_len"],
-                                                       load_in_4bit=qlora, load_in_16bit=not qlora)
+        model, tok = FastLanguageModel.from_pretrained(
+            model_name=name, max_seq_length=sft["max_seq_len"],
+            load_in_4bit=qlora, load_in_16bit=not qlora,
+            revision=pinned["revision"], trust_remote_code=False, use_safetensors=True)
         tok = getattr(tok, "tokenizer", tok)
         model = FastLanguageModel.get_peft_model(
             model, r=lc["r"], lora_alpha=lc["alpha"], lora_dropout=lc["dropout"], bias="none",
@@ -124,8 +129,8 @@ def _load_model(recipe: Recipe):
         return model, tok, None
     from peft import LoraConfig
     from transformers import AutoModelForCausalLM, AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(name)
-    kw: dict = {"dtype": torch.bfloat16}
+    tok = AutoTokenizer.from_pretrained(name, **pinned["tokenizer_kwargs"])
+    kw: dict = {"dtype": torch.bfloat16, **pinned["pretrained_kwargs"]}
     if qlora:
         from transformers import BitsAndBytesConfig
         kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
@@ -189,7 +194,13 @@ def _callbacks(guard: GamingGuard, state_meta: dict, busy_exit: int):
 
 
 def run_train(recipe: Recipe, resume: str | None = None, dry_run: bool = False) -> int:
+    from ..hub import HubError, require_train_export_pins
     sft = recipe.section("sft")
+    try:
+        require_train_export_pins(recipe)
+    except HubError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     p = plan(recipe)
     if dry_run:
         print(json.dumps(p, indent=1, default=str))

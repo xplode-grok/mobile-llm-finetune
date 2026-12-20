@@ -11,6 +11,10 @@ credentials*.json
 service-account*.json
 .hf_token
 .huggingface/
+.cache/huggingface/
+**/.cache/huggingface/
+huggingface/
+hf_home/
 .netrc
 .pypirc
 
@@ -30,6 +34,7 @@ service-account*.json
 *.mlx
 *.npz
 *.npy
+*.pkl
 *.imatrix
 imatrix*.dat
 checkpoints/

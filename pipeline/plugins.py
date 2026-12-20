@@ -1,8 +1,8 @@
 """Load recipe plugins.
 
-A plugin reference is `path/to/file.py:function`, resolved relative to the recipe directory
-(or absolute). This lets a recipe plug its own generator, verifiers or scorer into the generic
-pipeline without the pipeline importing recipe code by package name.
+A plugin reference is `path/to/file.py:function`, resolved relative to the recipe directory.
+The resolved real path must stay inside the repository root. Absolute paths, `..` segments,
+and symlink escapes are rejected.
 """
 from __future__ import annotations
 
@@ -11,18 +11,34 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
 
 class PluginError(ValueError):
     pass
+
+
+def _inside_repo(path: Path) -> bool:
+    try:
+        path.resolve().relative_to(REPO_ROOT.resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def resolve_ref(ref: str, base_dir: Path) -> tuple[Path, str]:
     if ":" not in ref:
         raise PluginError(f"plugin reference must look like 'file.py:function', got {ref!r}")
     file_part, func = ref.rsplit(":", 1)
-    path = Path(file_part)
-    if not path.is_absolute():
-        path = (base_dir / path).resolve()
+    raw = Path(file_part)
+    if raw.is_absolute():
+        raise PluginError(f"absolute plugin paths are not allowed: {file_part!r}")
+    if ".." in raw.parts:
+        raise PluginError(f"plugin paths must not contain '..': {file_part!r}")
+    unresolved = Path(base_dir) / raw
+    path = unresolved.resolve()
+    if not _inside_repo(path):
+        raise PluginError(f"plugin path escapes the repository root: {path}")
     if not path.is_file():
         raise PluginError(f"plugin file not found: {path}")
     if not func.isidentifier():

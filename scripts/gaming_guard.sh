@@ -4,7 +4,12 @@
 #
 # Process patterns come from the arguments, or from MLF_GUARD_PROCESSES (comma-separated) when no
 # arguments are given. Patterns are matched case-insensitively as globs against the Windows image
-# name reported by tasklist.exe, e.g. "BlackDesert64.exe", "Wow*.exe".
+# name reported by tasklist.exe, e.g. "BlackDesert64.exe", "Wow*.exe", "MonsterHunterWilds.exe",
+# "MonsterHunter*".
+#
+# Production always calls the Windows binary by absolute path:
+#   /mnt/c/Windows/System32/tasklist.exe
+# MLF_TASKLIST is test-only: unit tests inject a fake tasklist. Do not set it on the training host.
 set -uo pipefail
 
 patterns=("$@")
@@ -16,8 +21,13 @@ if [ "${#patterns[@]}" -eq 0 ]; then
   exit 2
 fi
 
-TASKLIST="${MLF_TASKLIST:-tasklist.exe}"
-if ! command -v "$TASKLIST" >/dev/null 2>&1; then
+DEFAULT_TASKLIST="/mnt/c/Windows/System32/tasklist.exe"
+if [ -n "${MLF_TASKLIST:-}" ]; then
+  TASKLIST="$MLF_TASKLIST"
+else
+  TASKLIST="$DEFAULT_TASKLIST"
+fi
+if [ ! -e "$TASKLIST" ] && ! command -v "$TASKLIST" >/dev/null 2>&1; then
   echo "guard: $TASKLIST not found (not running under WSL?)" >&2
   exit 2
 fi

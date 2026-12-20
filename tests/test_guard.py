@@ -61,15 +61,25 @@ def _tasklist(tmp_path: Path, names: list[str]) -> Path:
 @pytest.mark.parametrize("names,expected", [
     (["chrome.exe", "BlackDesert64.exe"], 1),
     (["chrome.exe", "WowClassic.exe"], 1),
+    (["chrome.exe", "MonsterHunterWilds.exe"], 1),
+    (["chrome.exe", "MonsterHunterWorld.exe"], 1),
     (["chrome.exe", "explorer.exe"], 0),
 ])
 def test_guard_script_with_fake_tasklist(tmp_path, monkeypatch, names, expected):
     monkeypatch.setenv("MLF_TASKLIST", str(_tasklist(tmp_path, names)))
     g = GamingGuard.from_config({"enabled": True, "command": ["bash", "scripts/gaming_guard.sh"],
-                                 "processes": ["BlackDesert64.exe", "Wow*.exe"]}, [ROOT])
+                                 "processes": ["BlackDesert64.exe", "Wow*.exe",
+                                               "MonsterHunterWilds.exe", "MonsterHunter*"]}, [ROOT])
     res = g.check()
     assert res.returncode == expected, res.detail
     assert res.busy is (expected != 0)
+
+
+def test_guard_script_defaults_to_absolute_tasklist():
+    text = SCRIPT.read_text()
+    assert "/mnt/c/Windows/System32/tasklist.exe" in text
+    assert "MLF_TASKLIST" in text
+    assert "test-only" in text
 
 
 def test_guard_script_without_tasklist_is_unknown(monkeypatch):

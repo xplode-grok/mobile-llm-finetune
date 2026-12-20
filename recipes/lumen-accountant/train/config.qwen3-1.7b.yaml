@@ -1,5 +1,8 @@
 # Fallback: Qwen3-1.7B (plain dense transformer; most mature runtime support incl. ExecuTorch). QLoRA OK here.
 model: Qwen/Qwen3-1.7B
+revision: "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
+sha256_manifest: ../base_model.fallback.sha256.json
+trust_remote_code: false
 backend: hf
 load_in_4bit: false          # set true for QLoRA on a small GPU (bitsandbytes)
 data:

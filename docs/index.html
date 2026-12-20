@@ -164,7 +164,13 @@
   <pre><code>git clone https://github.com/xplode-grok/mobile-llm-finetune.git
 cd mobile-llm-finetune
 python -m venv .venv &amp;&amp; . .venv/bin/activate
-pip install -e ".[gen,dev]"          # add ".[train]" on the GPU host
+pip install --require-hashes -r requirements/cpu.lock
+pip install --no-deps -e .
+
+# GPU host only. Torch is installed from the CUDA 12.8 index; never use --extra-index-url.
+pip install --require-hashes --no-deps -r requirements/torch-cu128.lock \
+  --index-url https://download.pytorch.org/whl/cu128
+pip install --require-hashes -r requirements/train.lock
 
 R=recipes/lumen-accountant/recipe.yaml
 mlf datagen --recipe $R --generator-config gen/config.sample.json   # generate + verify + split

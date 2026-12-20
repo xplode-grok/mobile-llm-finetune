@@ -27,7 +27,7 @@ print(f"run_or_resume: recipe {recipe.name}; gaming guard enabled")
 PY
 
 set +e
-"$PY" -m pipeline guard-check --recipe "$RECIPE"
+env -u MLF_TASKLIST "$PY" -m pipeline guard-check --recipe "$RECIPE"
 guard_rc=$?
 set -e
 if [ "$guard_rc" -eq 75 ]; then
@@ -54,7 +54,7 @@ ckpt_flag="$(printf '%s\n' "$RUN_DIR" | sed -n '2p')"
 
 if [ "$ckpt_flag" = "HAS_CKPT" ]; then
   echo "run_or_resume: resuming from latest checkpoint in $run_dir"
-  exec "$PY" -m pipeline train --recipe "$RECIPE" --resume
+  exec env -u MLF_TASKLIST "$PY" -m pipeline train --recipe "$RECIPE" --resume
 fi
 echo "run_or_resume: starting a new training run"
-exec "$PY" -m pipeline train --recipe "$RECIPE"
+exec env -u MLF_TASKLIST "$PY" -m pipeline train --recipe "$RECIPE"

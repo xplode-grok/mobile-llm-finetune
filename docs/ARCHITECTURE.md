@@ -67,7 +67,7 @@ One YAML file per recipe. Paths are relative to the recipe directory. Unknown ke
 - `sft.gaming_guard.command` runs before training and every `check_every_steps` optimizer steps, with `processes` appended as arguments and in `MLF_GUARD_PROCESSES`.
 - Exit 0 means free; any other exit means busy. A command that cannot run or times out counts as busy.
 - When busy, the trainer saves a checkpoint and exits with `busy_exit_code` (default 75), so a scheduler can retry later with `--resume`.
-- `scripts/gaming_guard.sh` is the reference command for WSL2: it calls `/mnt/c/Windows/System32/tasklist.exe /FO CSV /NH` and matches the configured Windows process names (`BlackDesert64.exe`, `Wow*.exe`, `MonsterHunterWilds.exe`, `MonsterHunter*`). `MLF_TASKLIST` is test-only.
+- `scripts/gaming_guard.sh` is the reference command for WSL2: it calls `/mnt/c/Windows/System32/tasklist.exe /FO CSV /NH` and matches the configured Windows process names (`BlackDesert64.exe`, `Wow*.exe`, `MonsterHunterWilds.exe`, `MonsterHunter*`). `MLF_TASKLIST` is honoured only when `MLF_ALLOW_TEST_TASKLIST=1`.
 - The shared PC starts or resumes training at 04:00 ICT through `scripts/run_or_resume.sh`. That script never runs `git pull` or `git fetch`, and it refuses to run if the gaming guard is disabled.
 
 ## Evaluation contract

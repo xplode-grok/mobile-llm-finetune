@@ -96,13 +96,13 @@ def load_model(cfg: dict):
     import torch
     from transformers import AutoTokenizer
     pinned = _pinned(cfg)
-    name = pinned["model_id"]
+    name = pinned["load_path"]
     if cfg.get("backend") == "unsloth":
         from unsloth import FastLanguageModel
         model, tok = FastLanguageModel.from_pretrained(
             model_name=name, max_seq_length=cfg["max_seq_len"],
             load_in_4bit=cfg.get("load_in_4bit", False), load_in_16bit=not cfg.get("load_in_4bit", False),
-            revision=pinned["revision"], trust_remote_code=False, use_safetensors=True)
+            trust_remote_code=False, use_safetensors=True)
         tok = getattr(tok, "tokenizer", tok)  # Qwen3.5 loads a processor
         lc = cfg["lora"]
         model = FastLanguageModel.get_peft_model(
@@ -156,7 +156,7 @@ def merge(cfg: dict) -> None:
     from transformers import AutoModelForCausalLM, AutoTokenizer
     out = Path(cfg["output_dir"])
     pinned = _pinned(cfg)
-    name = pinned["model_id"]
+    name = pinned["load_path"]
     base = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, **pinned["pretrained_kwargs"])
     model = PeftModel.from_pretrained(base, out / "adapter").merge_and_unload()
     model.save_pretrained(out / "merged", safe_serialization=True)
@@ -168,7 +168,7 @@ def dry_run(cfg: dict) -> None:
     """Tokenize a few examples and print the supervised text, to eyeball masking."""
     from transformers import AutoTokenizer
     pinned = _pinned(cfg)
-    tok = AutoTokenizer.from_pretrained(pinned["model_id"], **pinned["tokenizer_kwargs"])
+    tok = AutoTokenizer.from_pretrained(pinned["load_path"], **pinned["tokenizer_kwargs"])
     rows = load_rows(cfg["data"]["train"], {})[:3]
     for r in rows:
         e = encode(r, tok, 10**9)

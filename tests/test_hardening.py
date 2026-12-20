@@ -48,6 +48,10 @@ def test_recipe_name_allowlist():
     with pytest.raises(ConfigError, match="name"):
         validate({"name": "../x", "base_model": {"id": "m"}})
     validate({"name": "lumen-accountant", "base_model": {"id": "m"}})
+    with pytest.raises(ConfigError, match="name"):
+        validate({"name": ".", "base_model": {"id": "m"}})
+    with pytest.raises(ConfigError, match="name"):
+        validate({"name": "..", "base_model": {"id": "m"}})
 
 
 def test_quantization_allowlist():
@@ -111,10 +115,31 @@ def test_snapshot_hash_mismatch(tmp_path):
         verify_snapshot(tmp_path, manifest)
 
 
+def test_snapshot_rejects_unlisted_dangerous_files(tmp_path):
+    blob = tmp_path / "config.json"
+    blob.write_text("{}", encoding="utf-8")
+    digest = __import__("hashlib").sha256(b"{}").hexdigest()
+    (tmp_path / "evil.py").write_text("print('nope')\n")
+    (tmp_path / "weights.pkl").write_bytes(b"pickle")
+    (tmp_path / "extra.safetensors").write_bytes(b"weights")
+    manifest = {"files": {"config.json": digest}}
+    with pytest.raises(HubError, match="unlisted"):
+        verify_snapshot(tmp_path, manifest)
+
+
+def _init_git_repo(repo: Path) -> str:
+    import subprocess
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@t"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "t"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "--allow-empty", "-q", "-m", "init"], check=True)
+    return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+
 def test_llama_cpp_revision_mismatch(tmp_path):
     repo = tmp_path / "llama.cpp"
-    repo.mkdir()
-    os.system(f"git -C {repo} init -q && git -C {repo} config user.email t@t && git -C {repo} config user.name t && git -C {repo} commit --allow-empty -q -m init")
+    _init_git_repo(repo)
     with pytest.raises(LlamaCppError, match="expected pinned"):
         verify_llama_cpp_checkout({"llama_cpp_dir": str(repo),
                                    "llama_cpp_revision": "18e1bd7e513971330432b4d0f5b217cf5237dbc1"})
@@ -122,11 +147,20 @@ def test_llama_cpp_revision_mismatch(tmp_path):
         pinned_llama_cpp_revision({"llama_cpp_revision": "master"})
 
 
+def test_llama_cpp_dirty_tree_is_rejected(tmp_path):
+    repo = tmp_path / "llama.cpp"
+    sha = _init_git_repo(repo)
+    (repo / "dirty.txt").write_text("changed\n")
+    with pytest.raises(LlamaCppError, match="dirty"):
+        verify_llama_cpp_checkout({"llama_cpp_dir": str(repo), "llama_cpp_revision": sha})
+
+
 def test_run_or_resume_refuses_disabled_guard(tmp_path):
     text = (ROOT / "scripts" / "run_or_resume.sh").read_text()
     assert "git pull" not in text.replace("# Never git pull or git fetch.", "")
     assert "git fetch" not in text.replace("# Never git pull or git fetch.", "")
     assert "gaming_guard.enabled is false" in text
+    assert "env -u MLF_TASKLIST" in text
     recipe = tmp_path / "recipe.yaml"
     recipe.write_text(
         "name: tmp-recipe\n"
@@ -145,11 +179,18 @@ def test_lockfiles_are_hash_pinned():
     torch = (ROOT / "requirements" / "torch-cu128.lock").read_text()
     train = (ROOT / "requirements" / "train.lock").read_text()
     cpu = (ROOT / "requirements" / "cpu.lock").read_text()
-    assert "--hash=sha256:" in torch and "torch==2.9.1+cu128" in torch
+    assert "--hash=sha256:" in torch and "torch==2.11.0+cu128" in torch
     assert "--hash=sha256:" in train
     assert not any(line.startswith("torch==") for line in train.splitlines())
+    assert "datasets==5.2.0" in train
+    assert "fsspec==2026.9.0" in train
     assert "--hash=sha256:" in cpu
     docs = (ROOT / "README.md").read_text() + (ROOT / "docs" / "TRAINING_HOST.md").read_text()
     assert "--require-hashes" in docs
     assert "--index-url https://download.pytorch.org/whl/cu128" in docs
     assert "--extra-index-url" in docs  # documented as forbidden
+    host = (ROOT / "docs" / "TRAINING_HOST.md").read_text()
+    assert "wsl.exe -d ml-ubuntu" in host
+    kit = (ROOT / "recipes" / "lumen-accountant" / "train" / "export_gguf.sh").read_text()
+    assert "18e1bd7e513971330432b4d0f5b217cf5237dbc1" in kit
+    assert "rev-parse HEAD" in kit

@@ -8,7 +8,7 @@ Training runs on the local RTX 5070 Ti (16 GB, Blackwell, compute capability sm_
 |---|---|---|
 | OS | Windows 11 host, WSL2 with Ubuntu (`ml-ubuntu`) | GPU access from WSL2 uses the Windows NVIDIA driver; keep it current enough for CUDA 12.8+ |
 | Python | 3.10+ in a virtualenv inside the WSL2 filesystem | Keep repos on the Linux filesystem, not under `/mnt/c`, for I/O speed |
-| PyTorch | `torch==2.9.1+cu128` from `requirements/torch-cu128.lock` | Install only with `--index-url https://download.pytorch.org/whl/cu128`. Never use `--extra-index-url`. |
+| PyTorch | `torch==2.11.0+cu128` from `requirements/torch-cu128.lock` | Install only with `--index-url https://download.pytorch.org/whl/cu128`. Never use `--extra-index-url`. |
 | Libraries | transformers v5 (Qwen3.5), TRL, PEFT, datasets, accelerate | Hash-pinned in `requirements/train.lock` |
 | Export | llama.cpp checkout pinned to `18e1bd7e513971330432b4d0f5b217cf5237dbc1` | `LLAMA_CPP=/path/to/llama.cpp`; export refuses a mismatched `git rev-parse HEAD` |
 
@@ -61,7 +61,7 @@ sft:
     label: ICT
 ```
 
-The guard calls `/mnt/c/Windows/System32/tasklist.exe` from WSL2 by absolute path. `MLF_TASKLIST` is test-only and must not be set on the training host. If a listed game is running, or the check cannot run, training saves a checkpoint and exits with code 75. Check the state by hand with `mlf guard-check --recipe <recipe>`.
+The guard calls `/mnt/c/Windows/System32/tasklist.exe` from WSL2 by absolute path. `MLF_TASKLIST` is honoured only when `MLF_ALLOW_TEST_TASKLIST=1` (unit tests). Neither variable belongs on the training host. If a listed game is running, or the check cannot run, training saves a checkpoint and exits with code 75. Check the state by hand with `mlf guard-check --recipe <recipe>`.
 
 Watched Windows image names:
 
@@ -79,7 +79,7 @@ Use `scripts/run_or_resume.sh`. The script never runs `git pull` or `git fetch`.
 Windows Task Scheduler (host clock in ICT):
 
 1. Trigger: daily at 04:00.
-2. Action: `wsl.exe -d Ubuntu -- bash -lc 'cd ~/mobile-llm-finetune && bash scripts/run_or_resume.sh'`
+2. Action: `wsl.exe -d ml-ubuntu -- bash -lc 'cd ~/mobile-llm-finetune && bash scripts/run_or_resume.sh'`
 3. If the task exits 75, the host was busy; the next 04:00 run resumes from the latest checkpoint.
 
 WSL cron equivalent:

@@ -264,8 +264,8 @@ def validate(raw: dict) -> None:
     errors: list[str] = []
     _check(raw, SCHEMA, "", errors)
     name = raw.get("name")
-    if isinstance(name, str) and not NAME_RE.fullmatch(name):
-        errors.append("name: must match ^[A-Za-z0-9._-]+$")
+    if isinstance(name, str) and (not NAME_RE.fullmatch(name) or name in {".", ".."}):
+        errors.append("name: must match ^[A-Za-z0-9._-]+$ and must not be '.' or '..'")
     bm = raw.get("base_model") or {}
     if bm.get("trust_remote_code") is True:
         errors.append("base_model.trust_remote_code: must be false")

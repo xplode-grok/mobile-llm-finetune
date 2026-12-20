@@ -66,6 +66,7 @@ def _tasklist(tmp_path: Path, names: list[str]) -> Path:
     (["chrome.exe", "explorer.exe"], 0),
 ])
 def test_guard_script_with_fake_tasklist(tmp_path, monkeypatch, names, expected):
+    monkeypatch.setenv("MLF_ALLOW_TEST_TASKLIST", "1")
     monkeypatch.setenv("MLF_TASKLIST", str(_tasklist(tmp_path, names)))
     g = GamingGuard.from_config({"enabled": True, "command": ["bash", "scripts/gaming_guard.sh"],
                                  "processes": ["BlackDesert64.exe", "Wow*.exe",
@@ -79,10 +80,22 @@ def test_guard_script_defaults_to_absolute_tasklist():
     text = SCRIPT.read_text()
     assert "/mnt/c/Windows/System32/tasklist.exe" in text
     assert "MLF_TASKLIST" in text
+    assert "MLF_ALLOW_TEST_TASKLIST" in text
     assert "test-only" in text
 
 
+def test_guard_script_ignores_tasklist_without_opt_in(tmp_path, monkeypatch):
+    monkeypatch.delenv("MLF_ALLOW_TEST_TASKLIST", raising=False)
+    monkeypatch.setenv("MLF_TASKLIST", str(_tasklist(tmp_path, ["BlackDesert64.exe"])))
+    g = GamingGuard.from_config({"enabled": True, "command": ["bash", str(SCRIPT)],
+                                 "processes": ["BlackDesert64.exe"]}, [ROOT])
+    res = g.check()
+    # Without the test opt-in the fake tasklist is ignored; missing Windows binary is unknown/busy.
+    assert res.returncode == 2 and res.busy
+
+
 def test_guard_script_without_tasklist_is_unknown(monkeypatch):
+    monkeypatch.setenv("MLF_ALLOW_TEST_TASKLIST", "1")
     monkeypatch.setenv("MLF_TASKLIST", "definitely-not-a-command")
     g = GamingGuard.from_config({"enabled": True, "command": ["bash", str(SCRIPT)], "processes": ["Wow*.exe"]})
     res = g.check()
@@ -90,6 +103,7 @@ def test_guard_script_without_tasklist_is_unknown(monkeypatch):
 
 
 def test_guard_check_cli_exit_code(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("MLF_ALLOW_TEST_TASKLIST", "1")
     monkeypatch.setenv("MLF_TASKLIST", str(_tasklist(tmp_path, ["BlackDesert64.exe"])))
     assert main(["guard-check", "--recipe", str(LUMEN_RECIPE)]) == 75
     monkeypatch.setenv("MLF_TASKLIST", str(_tasklist(tmp_path, ["chrome.exe"])))

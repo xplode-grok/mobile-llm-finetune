@@ -113,7 +113,7 @@ def _load_model(recipe: Recipe):
     from ..hub import prepare_base_model
     sft = recipe.section("sft")
     pinned = prepare_base_model(recipe)
-    name = pinned["model_id"]
+    name = pinned["load_path"]
     lc = sft["lora"]
     qlora = sft["method"] == "qlora"
     if sft["backend"] == "unsloth":
@@ -121,7 +121,7 @@ def _load_model(recipe: Recipe):
         model, tok = FastLanguageModel.from_pretrained(
             model_name=name, max_seq_length=sft["max_seq_len"],
             load_in_4bit=qlora, load_in_16bit=not qlora,
-            revision=pinned["revision"], trust_remote_code=False, use_safetensors=True)
+            trust_remote_code=False, use_safetensors=True)
         tok = getattr(tok, "tokenizer", tok)
         model = FastLanguageModel.get_peft_model(
             model, r=lc["r"], lora_alpha=lc["alpha"], lora_dropout=lc["dropout"], bias="none",

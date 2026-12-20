@@ -16,6 +16,7 @@ from .config import ConfigError, Recipe
 
 REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+UNLISTED_SUFFIXES = {".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".pkl", ".pickle", ".py"}
 
 
 class HubError(ConfigError):
@@ -84,6 +85,24 @@ def verify_snapshot(snapshot_dir: Path, manifest: dict) -> None:
         if mismatched:
             detail.append("mismatch: " + "; ".join(mismatched))
         raise HubError("base-model sha256 verification failed (" + "; ".join(detail) + ")")
+    reject_unlisted_dangerous_files(snapshot_dir, manifest)
+
+
+def reject_unlisted_dangerous_files(snapshot_dir: Path, manifest: dict) -> None:
+    """Refuse snapshots that contain unlisted weights, pickles, or Python files."""
+    allowed = set(manifest["files"])
+    extras = []
+    for path in Path(snapshot_dir).rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(snapshot_dir).as_posix()
+        if rel in allowed:
+            continue
+        suffix = path.suffix.lower()
+        if suffix in UNLISTED_SUFFIXES or path.name.endswith(".safetensors"):
+            extras.append(rel)
+    if extras:
+        raise HubError("snapshot contains unlisted weight/pickle/Python files: " + ", ".join(sorted(extras)))
 
 
 def snapshot_dir_for(model_id: str, revision: str) -> Path:
@@ -122,14 +141,15 @@ def prepare_base_model(recipe: Recipe, *, fallback: bool = False) -> dict:
         "model_id": model_id,
         "revision": revision,
         "snapshot": snap,
+        "load_path": str(snap),
         "pretrained_kwargs": {
-            "revision": revision,
             "trust_remote_code": False,
             "use_safetensors": True,
+            "local_files_only": True,
         },
         "tokenizer_kwargs": {
-            "revision": revision,
             "trust_remote_code": False,
+            "local_files_only": True,
         },
     }
 
@@ -158,14 +178,15 @@ def prepare_from_kit_config(cfg: dict, config_path: Path) -> dict:
         "model_id": model_id,
         "revision": revision,
         "snapshot": snap,
+        "load_path": str(snap),
         "pretrained_kwargs": {
-            "revision": revision,
             "trust_remote_code": False,
             "use_safetensors": True,
+            "local_files_only": True,
         },
         "tokenizer_kwargs": {
-            "revision": revision,
             "trust_remote_code": False,
+            "local_files_only": True,
         },
     }
 

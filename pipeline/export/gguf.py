@@ -45,6 +45,13 @@ def verify_llama_cpp_checkout(cfg: dict) -> Path:
         raise LlamaCppError(f"cannot read llama.cpp revision in {lcpp}: {e}") from e
     if got != expected:
         raise LlamaCppError(f"llama.cpp checkout {lcpp} is at {got}, expected pinned {expected}")
+    try:
+        dirty = subprocess.check_output(["git", "-C", str(lcpp), "status", "--porcelain"],
+                                        text=True, stderr=subprocess.STDOUT)
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise LlamaCppError(f"cannot read llama.cpp working tree status in {lcpp}: {e}") from e
+    if dirty.strip():
+        raise LlamaCppError(f"llama.cpp checkout {lcpp} has a dirty working tree")
     return lcpp
 
 

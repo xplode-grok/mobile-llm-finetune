@@ -15,7 +15,7 @@ def merge_adapter(recipe: Recipe, adapter: Path, merged: Path) -> None:
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
     pinned = prepare_base_model(recipe)
-    name = pinned["model_id"]
+    name = pinned["load_path"]
     base = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, **pinned["pretrained_kwargs"])
     model = PeftModel.from_pretrained(base, adapter).merge_and_unload()
     model.save_pretrained(merged, safe_serialization=True)

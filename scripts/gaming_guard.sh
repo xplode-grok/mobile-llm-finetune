@@ -9,7 +9,8 @@
 #
 # Production always calls the Windows binary by absolute path:
 #   /mnt/c/Windows/System32/tasklist.exe
-# MLF_TASKLIST is test-only: unit tests inject a fake tasklist. Do not set it on the training host.
+# MLF_TASKLIST is test-only and is honoured only when MLF_ALLOW_TEST_TASKLIST=1.
+# Do not set either variable on the training host.
 set -uo pipefail
 
 patterns=("$@")
@@ -22,7 +23,7 @@ if [ "${#patterns[@]}" -eq 0 ]; then
 fi
 
 DEFAULT_TASKLIST="/mnt/c/Windows/System32/tasklist.exe"
-if [ -n "${MLF_TASKLIST:-}" ]; then
+if [ "${MLF_ALLOW_TEST_TASKLIST:-}" = "1" ] && [ -n "${MLF_TASKLIST:-}" ]; then
   TASKLIST="$MLF_TASKLIST"
 else
   TASKLIST="$DEFAULT_TASKLIST"

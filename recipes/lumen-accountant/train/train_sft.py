@@ -139,11 +139,12 @@ def train(cfg: dict) -> None:
     valid_ds = build_dataset(cfg["data"]["valid"], tok, cfg)
     args = TrainingArguments(
         output_dir=cfg["output_dir"], num_train_epochs=t["epochs"], learning_rate=t["lr"], lr_scheduler_type=t["lr_scheduler"],
-        warmup_ratio=t["warmup_ratio"], weight_decay=t["weight_decay"], per_device_train_batch_size=t["per_device_batch"],
+        warmup_steps=float(t.get("warmup_steps", t["warmup_ratio"])), weight_decay=t["weight_decay"],
+        per_device_train_batch_size=t["per_device_batch"],
         per_device_eval_batch_size=t["per_device_batch"], gradient_accumulation_steps=t["grad_accum"], bf16=t["bf16"],
         eval_strategy="steps", eval_steps=t["eval_steps"], save_steps=t["save_steps"], logging_steps=t["logging_steps"],
         save_total_limit=3, load_best_model_at_end=True, metric_for_best_model="eval_loss", seed=t["seed"],
-        group_by_length=True, report_to="none", remove_unused_columns=False, optim="adamw_torch_fused")
+        train_sampling_strategy="group_by_length", report_to="none", remove_unused_columns=False, optim="adamw_torch_fused")
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     Trainer(model=model, args=args, train_dataset=train_ds, eval_dataset=valid_ds, data_collator=collate(pad)).train()
     model.save_pretrained(Path(cfg["output_dir"]) / "adapter")

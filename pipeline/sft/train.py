@@ -157,6 +157,57 @@ def _build(rows: list[dict], tok, sft: dict):
     return Dataset.from_list(enc), dropped
 
 
+def warmup_steps_from_train(train_cfg: dict) -> float:
+    """Map recipe warmup_ratio onto transformers 5.27.1 / trl 0.29.1 warmup_steps.
+
+    TrainingArguments.warmup_ratio was removed. warmup_steps accepts an int step count
+    or a float in [0, 1) meaning the same fraction of total training steps.
+    """
+    if train_cfg.get("warmup_steps") is not None:
+        return float(train_cfg["warmup_steps"])
+    return float(train_cfg.get("warmup_ratio", 0.0))
+
+
+def build_sft_config_kwargs(sft: dict, run_dir: Path) -> dict:
+    """Keyword arguments for trl.SFTConfig, verified against trl==0.29.1 and transformers==5.27.1."""
+    t = sft["train"]
+    ck = sft["checkpoint"]
+    return {
+        "output_dir": str(run_dir),
+        "num_train_epochs": t["epochs"],
+        "max_steps": t.get("max_steps", -1),
+        "learning_rate": float(t["lr"]),
+        "lr_scheduler_type": t["lr_scheduler"],
+        "warmup_steps": warmup_steps_from_train(t),
+        "weight_decay": t["weight_decay"],
+        "per_device_train_batch_size": t["per_device_batch"],
+        "per_device_eval_batch_size": t["per_device_batch"],
+        "gradient_accumulation_steps": t["grad_accum"],
+        "bf16": t["bf16"],
+        "gradient_checkpointing": t.get("gradient_checkpointing", True),
+        "eval_strategy": "steps",
+        "eval_steps": t["eval_steps"],
+        "save_strategy": "steps",
+        "save_steps": ck["save_steps"],
+        "save_total_limit": ck["save_total_limit"],
+        "logging_steps": t["logging_steps"],
+        "load_best_model_at_end": True,
+        "metric_for_best_model": "eval_loss",
+        "seed": t["seed"],
+        "data_seed": t["seed"],
+        "report_to": "none",
+        "remove_unused_columns": False,
+        "optim": t["optim"],
+        "dataset_kwargs": {"skip_prepare_dataset": True},
+        "max_length": sft["max_seq_len"],
+    }
+
+
+def build_sft_config(sft: dict, run_dir: Path):
+    from trl import SFTConfig
+    return SFTConfig(**build_sft_config_kwargs(sft, run_dir))
+
+
 def _callbacks(guard: GamingGuard, state_meta: dict, busy_exit: int):
     from transformers import TrainerCallback
 
@@ -239,7 +290,7 @@ def run_train(recipe: Recipe, resume: str | None = None, dry_run: bool = False) 
                           file=sys.stderr)
                     return 2
 
-    from trl import SFTConfig, SFTTrainer
+    from trl import SFTTrainer
     t = sft["train"]
     model, tok, peft_cfg = _load_model(recipe)
     train_rows = load_rows(train_file, sft.get("skill_repeat"), t["seed"], shuffle=True)
@@ -254,18 +305,7 @@ def run_train(recipe: Recipe, resume: str | None = None, dry_run: bool = False) 
     valid_ds, d2 = _build(valid_rows, tok, sft)
     print(f"train {len(train_ds)} kept ({d1} over length dropped); valid {len(valid_ds)} kept ({d2} dropped)")
 
-    args = SFTConfig(
-        output_dir=str(run_dir), num_train_epochs=t["epochs"], max_steps=t.get("max_steps", -1),
-        learning_rate=float(t["lr"]), lr_scheduler_type=t["lr_scheduler"], warmup_ratio=t["warmup_ratio"],
-        weight_decay=t["weight_decay"], per_device_train_batch_size=t["per_device_batch"],
-        per_device_eval_batch_size=t["per_device_batch"], gradient_accumulation_steps=t["grad_accum"],
-        bf16=t["bf16"], gradient_checkpointing=t.get("gradient_checkpointing", True),
-        eval_strategy="steps", eval_steps=t["eval_steps"], save_strategy="steps",
-        save_steps=sft["checkpoint"]["save_steps"], save_total_limit=sft["checkpoint"]["save_total_limit"],
-        logging_steps=t["logging_steps"], load_best_model_at_end=True, metric_for_best_model="eval_loss",
-        seed=t["seed"], data_seed=t["seed"], report_to="none", remove_unused_columns=False, optim=t["optim"],
-        dataset_kwargs={"skip_prepare_dataset": True}, max_length=sft["max_seq_len"],
-    )
+    args = build_sft_config(sft, run_dir)
     guard_cb, state_cb = _callbacks(guard, meta, busy_exit)
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     trainer = SFTTrainer(model=model, args=args, train_dataset=train_ds, eval_dataset=valid_ds,

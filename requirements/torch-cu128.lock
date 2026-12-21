@@ -1,0 +1,12 @@
+# CUDA 12.8 PyTorch wheel for the WSL2 training host (Linux x86_64, CPython 3.10-3.13).
+# Install ONLY with:
+#   pip install --require-hashes --no-deps -r requirements/torch-cu128.lock \
+#     --index-url https://download.pytorch.org/whl/cu128
+# Never use --extra-index-url (dependency-confusion risk).
+# Runtime libraries are hash-pinned in requirements/train.lock and installed from PyPI.
+torch==2.11.0+cu128 \
+    --hash=sha256:72d53f3176a69cc20710c4ecb95f7dc4c6ba10c4e4eda45b8396ee79ee40f75a \
+    --hash=sha256:c9a7ca4c74fae10a58e6175b4b2cea953f9322bb6562bbf339ad6a05f52190ad \
+    --hash=sha256:d252cf975fb18c94a85336323ad425f473df56dab35a44b00399bd70c7a3b997 \
+    --hash=sha256:db964b33c55035a72ab3e2162287af8f1cc276039c65d015740cc88c26dcedf7
+

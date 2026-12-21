@@ -44,6 +44,7 @@ def test_train_dry_run(capsys):
     assert main(["train", "--recipe", str(LUMEN_RECIPE), "--dry-run"]) == 0
     plan = json.loads(capsys.readouterr().out)
     assert plan["base_model"] == "Qwen/Qwen3.5-2B" and plan["effective_batch"] == 32
+    assert plan["revision"] == "15852e8c16360a2fea060d615a32b45270f8a8fc"
 
 
 def test_export_dry_run(capsys):

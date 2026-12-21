@@ -22,7 +22,7 @@
  eval ──► llama-server on the quantized artifact  vs  few-shot quantized base model ──► report + deltas
 ```
 
-Each recipe plugs into the generic stages through plugin references of the form `path/to/file.py:function`, resolved relative to the recipe directory:
+Each recipe plugs into the generic stages through plugin references of the form `path/to/file.py:function`, resolved relative to the recipe directory. Absolute paths, `..` segments, and symlink escapes are rejected; the resolved real path must stay inside the repository root:
 
 | plugin | signature | purpose |
 |---|---|---|
@@ -38,7 +38,8 @@ One YAML file per recipe. Paths are relative to the recipe directory. Unknown ke
 | key | meaning |
 |---|---|
 | `name`, `description` | recipe identity |
-| `base_model.id`, `base_model.fallback` | Hugging Face model ids |
+| `base_model.id`, `base_model.revision`, `base_model.fallback`, `base_model.fallback_revision` | Hugging Face model ids and full 40-character commit SHAs; revision is required for train and export |
+| `base_model.sha256_manifest`, `base_model.trust_remote_code` | committed file-hash manifest verified before load; `trust_remote_code` must be false |
 | `output_dir` | run outputs (git-ignored) |
 | `datagen.generator`, `datagen.generator_config`, `datagen.output_dir` | generator plugin and its config |
 | `datagen.teacher.{enabled, base_url, model, api_key_env, tasks, temperature, max_tokens}` | optional teacher endpoint; the key is read from the named environment variable |
@@ -50,9 +51,10 @@ One YAML file per recipe. Paths are relative to the recipe directory. Unknown ke
 | `sft.train.{epochs, max_steps, lr, lr_scheduler, warmup_ratio, weight_decay, per_device_batch, grad_accum, bf16, gradient_checkpointing, eval_steps, logging_steps, seed, optim}` | optimizer and schedule |
 | `sft.checkpoint.{save_steps, save_total_limit}` | checkpoint every N optimizer steps |
 | `sft.gaming_guard.{enabled, command, processes, check_every_steps, timeout_s, busy_exit_code}` | pause when the host is busy |
+| `sft.schedule.{timezone, local_time, label}` | PC training window; Lumen uses 04:00 ICT (`Asia/Bangkok`) |
 | `align.{method, reward_verifier, tasks, beta, num_generations, lr, max_steps}` | `none`, `grpo` or `dpo` |
 | `eval.{test_file, scorer, artifact, reference_artifact, base_model_artifact, few_shot, server, max_tokens, limit, grammar_check}` | evaluation of the quantized export |
-| `export.{targets, llama_cpp_dir, quantizations, imatrix, chat_template, out_dir}` | export targets and quantization |
+| `export.{targets, llama_cpp_dir, llama_cpp_revision, quantizations, imatrix, chat_template, out_dir}` | export targets, pinned llama.cpp commit, and allowlisted quantization |
 
 ## Resumable training
 
@@ -65,7 +67,8 @@ One YAML file per recipe. Paths are relative to the recipe directory. Unknown ke
 - `sft.gaming_guard.command` runs before training and every `check_every_steps` optimizer steps, with `processes` appended as arguments and in `MLF_GUARD_PROCESSES`.
 - Exit 0 means free; any other exit means busy. A command that cannot run or times out counts as busy.
 - When busy, the trainer saves a checkpoint and exits with `busy_exit_code` (default 75), so a scheduler can retry later with `--resume`.
-- `scripts/gaming_guard.sh` is the reference command for WSL2: it reads `tasklist.exe /FO CSV /NH` and matches the configured Windows process names (for example `BlackDesert64.exe`, `Wow*.exe`).
+- `scripts/gaming_guard.sh` is the reference command for WSL2: it calls `/mnt/c/Windows/System32/tasklist.exe /FO CSV /NH` and matches the configured Windows process names (`BlackDesert64.exe`, `Wow*.exe`, `MonsterHunterWilds.exe`, `MonsterHunter*`). `MLF_TASKLIST` is honoured only when `MLF_ALLOW_TEST_TASKLIST=1`.
+- The shared PC starts or resumes training at 04:00 ICT through `scripts/run_or_resume.sh`. That script never runs `git pull` or `git fetch`, and it refuses to run if the gaming guard is disabled.
 
 ## Evaluation contract
 

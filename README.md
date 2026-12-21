@@ -10,7 +10,13 @@ The first recipe is **Lumen**, an on-device personal accountant model: [recipes/
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
-pip install -e ".[gen,dev]"          # add ".[train]" on the GPU host
+pip install --require-hashes -r requirements/cpu.lock
+pip install --no-deps -e .
+
+# GPU host only. Torch comes from the CUDA 12.8 index; never use --extra-index-url.
+pip install --require-hashes --no-deps -r requirements/torch-cu128.lock \
+  --index-url https://download.pytorch.org/whl/cu128
+pip install --require-hashes -r requirements/train.lock
 
 R=recipes/lumen-accountant/recipe.yaml
 mlf datagen --recipe $R --generator-config gen/config.sample.json   # generate + verify + split
@@ -38,7 +44,9 @@ pipeline/                 generic, model-agnostic pipeline driven by one YAML pe
   export/                 merge LoRA -> GGUF -> Q4_K_M / Q8_0; MLX and LiteRT stubs
 recipes/lumen-accountant/ Lumen recipe: schema, chat templates, generator, prompts, eval sets, adapter
 docs/                     ARCHITECTURE, ROADMAP, METHODS, TRAINING_HOST
-scripts/gaming_guard.sh   checks via tasklist.exe whether a game is running (WSL2 host)
+requirements/             hash-pinned lockfiles (`cpu.lock`, `torch-cu128.lock`, `train.lock`)
+scripts/gaming_guard.sh   checks via /mnt/c/Windows/System32/tasklist.exe whether a game is running
+scripts/run_or_resume.sh  04:00 ICT unattended train/resume; refuses if the gaming guard is disabled
 tests/                    CPU-only unit tests, no GPU or network
 ```
 

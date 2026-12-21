@@ -4,6 +4,20 @@
 set -euo pipefail
 RUN=${1:?run dir (contains merged/)}
 LLAMA_CPP=${LLAMA_CPP:-$HOME/llama.cpp}
+PINNED_LLAMA_CPP=18e1bd7e513971330432b4d0f5b217cf5237dbc1
+if [ ! -d "$LLAMA_CPP" ]; then
+  echo "llama.cpp checkout not found: $LLAMA_CPP" >&2
+  exit 2
+fi
+GOT_LLAMA_CPP=$(git -C "$LLAMA_CPP" rev-parse HEAD)
+if [ "$GOT_LLAMA_CPP" != "$PINNED_LLAMA_CPP" ]; then
+  echo "llama.cpp checkout $LLAMA_CPP is at $GOT_LLAMA_CPP, expected pinned $PINNED_LLAMA_CPP" >&2
+  exit 2
+fi
+if [ -n "$(git -C "$LLAMA_CPP" status --porcelain)" ]; then
+  echo "llama.cpp checkout $LLAMA_CPP has a dirty working tree" >&2
+  exit 2
+fi
 BIN=$LLAMA_CPP/build/bin
 NAME=$(basename "$RUN")
 OUT=$RUN/gguf

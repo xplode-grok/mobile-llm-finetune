@@ -6,6 +6,7 @@ Unknown keys are rejected so typos fail loudly instead of being silently ignored
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,11 @@ from typing import Any
 import yaml
 
 EXIT_GUARD_BUSY = 75  # distinct exit code: gaming guard says the GPU host is busy; retry later
+NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+REVISION_RE = re.compile(r"^[0-9a-fA-F]{40}$")
+ALLOWED_QUANTIZATIONS = ("Q4_K_M", "Q8_0", "Q4_0", "Q5_K_M", "Q6_K", "IQ4_XS", "F16", "BF16")
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+DEFAULT_GUARD_PROCESSES = ["BlackDesert64.exe", "Wow*.exe", "MonsterHunterWilds.exe", "MonsterHunter*"]
 
 
 class ConfigError(ValueError):
@@ -27,7 +33,11 @@ SCHEMA: dict[str, Any] = {
     "description?": str,
     "base_model": {
         "id": str,
+        "revision?": str,                 # full 40-char commit SHA; required for train and export
         "fallback?": str,
+        "fallback_revision?": str,
+        "sha256_manifest?": str,          # recipe-relative committed hash manifest
+        "fallback_sha256_manifest?": str,
         "trust_remote_code?": bool,
     },
     "output_dir?": str,
@@ -101,6 +111,11 @@ SCHEMA: dict[str, Any] = {
             "timeout_s?": _NUM,
             "busy_exit_code?": int,
         },
+        "schedule?": {
+            "timezone?": str,
+            "local_time?": str,
+            "label?": str,
+        },
     },
     "align?": {
         "method?": str,               # none | grpo | dpo
@@ -135,6 +150,7 @@ SCHEMA: dict[str, Any] = {
     "export?": {
         "targets?": [str],            # gguf | mlx | litert
         "llama_cpp_dir?": str,
+        "llama_cpp_revision?": str,   # full 40-char llama.cpp commit SHA
         "quantizations?": [str],
         "imatrix?": {
             "enabled?": bool,
@@ -211,8 +227,9 @@ DEFAULTS: dict[str, Any] = {
                   "per_device_batch": 2, "grad_accum": 16, "bf16": True, "gradient_checkpointing": True,
                   "eval_steps": 200, "logging_steps": 10, "seed": 3407, "optim": "adamw_torch_fused"},
         "checkpoint": {"save_steps": 200, "save_total_limit": 3},
-        "gaming_guard": {"enabled": False, "command": [], "processes": [], "check_every_steps": 25,
-                         "timeout_s": 30, "busy_exit_code": EXIT_GUARD_BUSY},
+        "gaming_guard": {"enabled": False, "command": [], "processes": list(DEFAULT_GUARD_PROCESSES),
+                         "check_every_steps": 25, "timeout_s": 30, "busy_exit_code": EXIT_GUARD_BUSY},
+        "schedule": {"timezone": "Asia/Bangkok", "local_time": "04:00", "label": "ICT"},
     },
     "align": {"method": "none", "beta": 0.04, "num_generations": 8, "lr": 1.0e-5},
     "eval": {
@@ -225,6 +242,7 @@ DEFAULTS: dict[str, Any] = {
     "export": {
         "targets": ["gguf"],
         "quantizations": ["Q4_K_M", "Q8_0"],
+        "llama_cpp_revision": "18e1bd7e513971330432b4d0f5b217cf5237dbc1",
         "imatrix": {"enabled": True, "chunks": 200, "ctx": 2048},
     },
 }
@@ -245,6 +263,16 @@ def validate(raw: dict) -> None:
         raise ConfigError("recipe must be a YAML mapping")
     errors: list[str] = []
     _check(raw, SCHEMA, "", errors)
+    name = raw.get("name")
+    if isinstance(name, str) and (not NAME_RE.fullmatch(name) or name in {".", ".."}):
+        errors.append("name: must match ^[A-Za-z0-9._-]+$ and must not be '.' or '..'")
+    bm = raw.get("base_model") or {}
+    if bm.get("trust_remote_code") is True:
+        errors.append("base_model.trust_remote_code: must be false")
+    for field in ("revision", "fallback_revision"):
+        val = bm.get(field)
+        if val is not None and (not isinstance(val, str) or not REVISION_RE.fullmatch(val)):
+            errors.append(f"base_model.{field}: must be a full 40-character commit SHA")
     sft = raw.get("sft") or {}
     if sft.get("backend", "trl") not in ("trl", "unsloth"):
         errors.append("sft.backend: must be 'trl' or 'unsloth'")
@@ -261,9 +289,24 @@ def validate(raw: dict) -> None:
     method = (raw.get("align") or {}).get("method", "none")
     if method not in ("none", "grpo", "dpo"):
         errors.append("align.method: must be 'none', 'grpo' or 'dpo'")
-    for t in (raw.get("export") or {}).get("targets", []) or []:
+    export = raw.get("export") or {}
+    for t in export.get("targets", []) or []:
         if t not in ("gguf", "mlx", "litert"):
             errors.append(f"export.targets: unknown target {t!r} (gguf | mlx | litert)")
+    for q in export.get("quantizations", []) or []:
+        if q not in ALLOWED_QUANTIZATIONS:
+            errors.append(f"export.quantizations: {q!r} is not in the allowlist {list(ALLOWED_QUANTIZATIONS)}")
+    llama_rev = export.get("llama_cpp_revision")
+    if llama_rev is not None and (not isinstance(llama_rev, str) or not REVISION_RE.fullmatch(llama_rev)):
+        errors.append("export.llama_cpp_revision: must be a full 40-character commit SHA")
+    ev = raw.get("eval") or {}
+    server = ev.get("server") or {}
+    host = server.get("host")
+    if host is not None and host not in LOOPBACK_HOSTS:
+        errors.append("eval.server.host: must be a loopback address (127.0.0.1, localhost, or ::1)")
+    for arg in server.get("extra_args") or []:
+        if arg == "--host" or (isinstance(arg, str) and arg.startswith("--host=")):
+            errors.append("eval.server.extra_args: --host is not allowed")
     if errors:
         raise ConfigError("invalid recipe:\n  " + "\n  ".join(errors))
 
@@ -305,4 +348,5 @@ def load_recipe(path: str | Path) -> Recipe:
     data = _merge(DEFAULTS, raw)
     data["output_dir"] = data["output_dir"].replace("{name}", data["name"])
     data["datagen"]["output_dir"] = data["datagen"]["output_dir"].replace("{name}", data["name"])
+    data.setdefault("base_model", {})["trust_remote_code"] = False
     return Recipe(path=path, dir=path.parent, raw=raw, data=data)

@@ -83,14 +83,26 @@ def collate(pad_id: int):
     return fn
 
 
+def _pinned(cfg: dict) -> dict:
+    import sys
+    repo = Path(__file__).resolve().parents[3]
+    if str(repo) not in sys.path:
+        sys.path.insert(0, str(repo))
+    from pipeline.hub import prepare_from_kit_config
+    return prepare_from_kit_config(cfg, Path(cfg["_config_path"]))
+
+
 def load_model(cfg: dict):
     import torch
     from transformers import AutoTokenizer
-    name = cfg["model"]
+    pinned = _pinned(cfg)
+    name = pinned["load_path"]
     if cfg.get("backend") == "unsloth":
         from unsloth import FastLanguageModel
-        model, tok = FastLanguageModel.from_pretrained(model_name=name, max_seq_length=cfg["max_seq_len"],
-                                                       load_in_4bit=cfg.get("load_in_4bit", False), load_in_16bit=not cfg.get("load_in_4bit", False))
+        model, tok = FastLanguageModel.from_pretrained(
+            model_name=name, max_seq_length=cfg["max_seq_len"],
+            load_in_4bit=cfg.get("load_in_4bit", False), load_in_16bit=not cfg.get("load_in_4bit", False),
+            trust_remote_code=False, use_safetensors=True)
         tok = getattr(tok, "tokenizer", tok)  # Qwen3.5 loads a processor
         lc = cfg["lora"]
         model = FastLanguageModel.get_peft_model(
@@ -101,8 +113,8 @@ def load_model(cfg: dict):
 
     from peft import LoraConfig, get_peft_model
     from transformers import AutoModelForCausalLM
-    tok = AutoTokenizer.from_pretrained(name)
-    kw = {"dtype": torch.bfloat16}
+    tok = AutoTokenizer.from_pretrained(name, **pinned["tokenizer_kwargs"])
+    kw = {"dtype": torch.bfloat16, **pinned["pretrained_kwargs"]}
     if cfg.get("load_in_4bit"):
         from transformers import BitsAndBytesConfig
         kw["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
@@ -127,11 +139,12 @@ def train(cfg: dict) -> None:
     valid_ds = build_dataset(cfg["data"]["valid"], tok, cfg)
     args = TrainingArguments(
         output_dir=cfg["output_dir"], num_train_epochs=t["epochs"], learning_rate=t["lr"], lr_scheduler_type=t["lr_scheduler"],
-        warmup_ratio=t["warmup_ratio"], weight_decay=t["weight_decay"], per_device_train_batch_size=t["per_device_batch"],
+        warmup_steps=float(t.get("warmup_steps", t["warmup_ratio"])), weight_decay=t["weight_decay"],
+        per_device_train_batch_size=t["per_device_batch"],
         per_device_eval_batch_size=t["per_device_batch"], gradient_accumulation_steps=t["grad_accum"], bf16=t["bf16"],
         eval_strategy="steps", eval_steps=t["eval_steps"], save_steps=t["save_steps"], logging_steps=t["logging_steps"],
         save_total_limit=3, load_best_model_at_end=True, metric_for_best_model="eval_loss", seed=t["seed"],
-        group_by_length=True, report_to="none", remove_unused_columns=False, optim="adamw_torch_fused")
+        train_sampling_strategy="group_by_length", report_to="none", remove_unused_columns=False, optim="adamw_torch_fused")
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     Trainer(model=model, args=args, train_dataset=train_ds, eval_dataset=valid_ds, data_collator=collate(pad)).train()
     model.save_pretrained(Path(cfg["output_dir"]) / "adapter")
@@ -143,17 +156,20 @@ def merge(cfg: dict) -> None:
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
     out = Path(cfg["output_dir"])
-    base = AutoModelForCausalLM.from_pretrained(cfg["model"], dtype=torch.bfloat16)
+    pinned = _pinned(cfg)
+    name = pinned["load_path"]
+    base = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, **pinned["pretrained_kwargs"])
     model = PeftModel.from_pretrained(base, out / "adapter").merge_and_unload()
     model.save_pretrained(out / "merged", safe_serialization=True)
-    AutoTokenizer.from_pretrained(cfg["model"]).save_pretrained(out / "merged")
+    AutoTokenizer.from_pretrained(name, **pinned["tokenizer_kwargs"]).save_pretrained(out / "merged")
     print(f"merged -> {out / 'merged'}")
 
 
 def dry_run(cfg: dict) -> None:
     """Tokenize a few examples and print the supervised text, to eyeball masking."""
     from transformers import AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(cfg["model"])
+    pinned = _pinned(cfg)
+    tok = AutoTokenizer.from_pretrained(pinned["load_path"], **pinned["tokenizer_kwargs"])
     rows = load_rows(cfg["data"]["train"], {})[:3]
     for r in rows:
         e = encode(r, tok, 10**9)
@@ -168,6 +184,9 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config))
+    cfg["_config_path"] = str(Path(args.config).resolve())
+    if cfg.get("trust_remote_code") is True:
+        raise SystemExit("trust_remote_code: must be false")
     if args.dry_run:
         dry_run(cfg)
     elif args.merge:

@@ -1,5 +1,8 @@
 # Primary: Qwen3.5-2B, bf16 LoRA (QLoRA is not recommended for Qwen3.5's hybrid DeltaNet layers).
 model: Qwen/Qwen3.5-2B
+revision: "15852e8c16360a2fea060d615a32b45270f8a8fc"
+sha256_manifest: ../base_model.sha256.json
+trust_remote_code: false
 backend: hf                  # hf (transformers+peft) | unsloth
 load_in_4bit: false
 data:

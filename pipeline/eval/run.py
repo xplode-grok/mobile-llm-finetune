@@ -15,10 +15,32 @@ import time
 import urllib.request
 from pathlib import Path
 
-from ..config import Recipe
+from ..config import LOOPBACK_HOSTS, Recipe
 from ..io import read_jsonl, write_json, write_jsonl
 from ..plugins import load_plugin
 from .metrics import compare, generic_metrics
+
+MAX_HTTP_BYTES = 8 * 1024 * 1024
+
+
+class EvalError(ValueError):
+    pass
+
+
+def require_loopback_server(cfg: dict) -> None:
+    host = cfg.get("host")
+    if host not in LOOPBACK_HOSTS:
+        raise EvalError(f"eval.server.host must be loopback, got {host!r}")
+    for arg in cfg.get("extra_args") or []:
+        if arg == "--host" or (isinstance(arg, str) and str(arg).startswith("--host=")):
+            raise EvalError("eval.server.extra_args must not include --host")
+
+
+def read_http_json(resp, limit: int = MAX_HTTP_BYTES):
+    raw = resp.read(limit + 1)
+    if len(raw) > limit:
+        raise EvalError(f"HTTP response exceeded {limit} bytes")
+    return json.loads(raw.decode("utf-8"))
 
 
 def build_cases(rows: list[dict]) -> list[dict]:
@@ -78,6 +100,7 @@ def _wire(messages: list[dict]) -> list[dict]:
 
 class LlamaServer:
     def __init__(self, gguf: Path, cfg: dict):
+        require_loopback_server(cfg)
         self.gguf, self.cfg = gguf, cfg
         self.url = f"http://{cfg['host']}:{cfg['port']}"
         self.proc: subprocess.Popen | None = None
@@ -114,7 +137,7 @@ class LlamaServer:
         req = urllib.request.Request(self.url + "/v1/chat/completions", json.dumps(body).encode(),
                                      {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=600) as r:
-            data = json.load(r)
+            data = read_http_json(r)
         msg = dict(data["choices"][0]["message"])
         msg["completion_tokens"] = (data.get("usage") or {}).get("completion_tokens")
         return msg
@@ -149,6 +172,11 @@ def _index(preds: list[dict]) -> dict:
 def run_eval(recipe: Recipe, pred: str | None = None, base_pred: str | None = None, baseline: str | None = None,
              artifact: str | None = None, limit: int | None = None, out: str | None = None) -> int:
     ev = recipe.section("eval")
+    try:
+        require_loopback_server(ev.get("server") or {})
+    except EvalError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     test_file = recipe.resolve(ev.get("test_file"))
     if not test_file or not test_file.exists():
         print(f"missing eval file {test_file}; run `mlf datagen` first", file=sys.stderr)
